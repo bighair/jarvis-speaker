@@ -1,13 +1,21 @@
 {
   "name": "jarvis-speaker",
   "version": "1.0.0",
-  "description": "A tscircuit component package",
+  "description": "Smart speaker adapter board: 24 V DC in, ESP32-S3 (ESPHome + Sendspin) and a TAS5825M mono Class-D amplifier. Turns a passive speaker into a Home Assistant network speaker, one board per speaker. 74 x 62 mm, 4 layers.",
   "main": "index.circuit.tsx",
   "keywords": [
     "tscircuit",
     "circuit",
     "pcb",
-    "electronics"
+    "electronics",
+    "esp32-s3",
+    "esphome",
+    "home-assistant",
+    "sendspin",
+    "tas5825m",
+    "class-d",
+    "audio",
+    "smart-speaker"
   ],
   "scripts": {
     "dev": "tsci dev",
