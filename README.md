@@ -4,7 +4,7 @@ A small PCB that turns a passive speaker into a network speaker for Home Assista
 
 The design is written in [tscircuit](https://tscircuit.com) (TypeScript and React). The board is 74 x 62 mm, 4 layers, and is built to be assembled by JLCPCB.
 
-> **Status: proof of concept.** A first run of 5 boards has been ordered from JLCPCB. No hardware has been built and tested yet, and the schematic hasn't been independently reviewed. Don't treat it as proven until a board has been brought up.
+> **Status: proof of concept.** Earlier prototype boards have driven two 8 ohm speakers at full volume. This revision (v1.0) is in its first assembly run of 5 boards at JLCPCB and hasn't been tested yet, and the schematic hasn't been independently reviewed. Don't treat it as proven until a v1.0 board has been brought up.
 
 ## Features
 
@@ -68,7 +68,7 @@ Use ESPHome with its TAS5825M driver, and set the amp to PBTL mode. The I2C addr
 
 ## Known risks
 
-- The amp has never driven a real load, and the filter inductors are marginal for 4 ohm speakers at full power. Cap the volume in ESPHome until you've measured.
+- The filter inductors are marginal for 4 ohm speakers at full power. Cap the volume in ESPHome until you've measured.
 - The mains-side supply is out of scope. Use a regulated 24 V DC supply, and size it for the number of boards it feeds. Two POC boards driving two 8 ohm speakers at full volume from a bench supply drew about 0.2 A at 24 V (a supply display reading, not a peak measurement). On that basis a 36 W Mean Well HDR-30-24 (1.5 A) can feed several boards, but test with loud bass-heavy material before relying on it. The amp can draw far more at full-scale output.
 - Mains wiring must be done by a qualified person.
 

@@ -20,7 +20,7 @@ Rebuilt from the Kiro session "Smart speaker board: legends, schematic, 3D" (Nov
 
 ## Decisions and why
 - **24 V kept** (not 18 V). Max power is about 30 W into 8 ohm at 24 V and about 17 W at 18 V. Costs nothing on the board and keeps the speaker choice open. Cap volume in ESPHome once speakers are chosen, especially for 4 ohm.
-- **Supply:** Mean Well HDR-30-24 (regulated 24 V DC, 36 W) is fine electrically. Measured on two POC boards (two 8 ohm speakers, 24 V, full volume, bench supply): about 0.2 A, read from the supply display, not a peak measurement. At that draw one HDR-30-24 (1.5 A) feeds several boards. The earlier estimate of about 30 W per board was the amp's full-scale limit into 8 ohm, not typical use. Before settling on supply sizes for 16 boards, check with loud bass-heavy material and a test tone. Trimmer range is 21.6 to 29 V, so set it to 24 V (amp recommended maximum is 26.4 V).
+- **Supply:** Mean Well HDR-30-24 (regulated 24 V DC, 36 W) is fine electrically. Measured on two POC boards (two 8 ohm speakers, 24 V, full volume, bench supply): about 0.2 A, read from the supply display, not a peak measurement. At that draw one HDR-30-24 (1.5 A) feeds several boards. The earlier estimate of about 30 W per board was the amp's full-scale limit into 8 ohm, not typical use. Before settling on supply sizes for 16 boards, check with loud bass-heavy material and a test tone. Still to confirm: whether the 0.2 A was the total for both boards or per board (16 boards need about 3.2 A if per board). Trimmer range is 21.6 to 29 V, so set it to 24 V (amp recommended maximum is 26.4 V).
 - **Stayed on 4 layers.** A 2-layer test had 4 routing errors and cut the only ground plane with long signal runs.
 - **Datasheet fixes (TAS5825M):**
   - PBTL pairing corrected to TI section 10.2.5 (OUT_A+ with OUT_A-, OUT_B- with OUT_B+). The first version would have shorted the output stages.
@@ -46,6 +46,7 @@ Rebuilt from the Kiro session "Smart speaker board: legends, schematic, 3D" (Nov
 - **JLCPCB production files reviewed** (`production/`): they match the design. Changes are normal: inner-layer pad removal, V-cut mask clearance, rails and fiducials on the rails.
 - **Settings:** FR-4 4 layer 1.6 mm, lead-free HASL, 0.5 oz inner copper, chosen to keep the proof-of-concept cost down. Consider ENIG on a later run. It keeps bare test pads probe-friendly and spares last longer. OSP was considered and not chosen.
 - Not HDI. Standard 0.6/0.3 mm through vias and 0.25 mm minimum tracks.
+- **JLCPCB SMT polarity query:** they asked to confirm polarity of LED_WIFI, LED_PWR, D_USB, D_PROT and D_TVS. Their placement snapshot matches the design for all five (anode left, cathode right). The gate zener D_ZG also matches (cathode left). Silkscreen already has cathode bars on these parts, so no change was made. When the assembled boards arrive, check the two 0603 LEDs first, since LED cathode marking varies by maker.
 
 ## Simulations (`analog-simulations/`)
 - `pdn-timing`: PDN stays under 0.8 V until IO17 goes high, PVDD and 3.3 V are stable well before that. The 1.5 ms buck soft-start is an assumption.
@@ -56,14 +57,24 @@ Rebuilt from the Kiro session "Smart speaker board: legends, schematic, 3D" (Nov
 - Colour previews for all 7 JLCPCB mask colours are in `colours/`.
 
 ## Open items and risks
-- No hardware has been built. The amp has never driven a real load and the schematic has had no independent review.
+- Earlier POC boards have driven two 8 ohm speakers at full volume at 24 V. This revision (v1.0) has not been received or tested yet, and the schematic has had no independent review. Re-check the PBTL wiring, PDN timing and the unfitted-part options on first power-up.
 - ESPHome needs a TAS5825M driver config. Firmware must wait at least 5 ms between PDN high and I2S clocks starting. Check with a scope on PDN and LRCLK.
 - Buck PFM versus forced-PWM question is still open (noted in the code next to U_BUCK).
 - The KiCad export still carries the old part numbers in its fields. Re-export if you want them updated.
 - 14 cosmetic silkscreen overlaps remain in KiCad DRC (between stock outlines).
 - Five long track segments appear after the last re-route (the T37 reply was cut off, so check this one in the 3D and PCB views).
-- Publishing to tscircuit (`npx tsci login`, `npx tsci auth whoami`, `npx tsci push`):
-  - Pick Private if you don't want the design public.
-  - Leave out `export/`, `production/` (contains order details) and `cad/tas5825m.pdf` (copyrighted).
-  - Keep `cad/235-402_331-000.step` because the WAGO component loads it and the build fails without it.
-  - The package name comes from `package.json` and is now `jarvis-speaker`.
+
+## Repository and publishing
+- **GitHub:** `https://github.com/bighair/jarvis-speaker` (branch `main`). Commits are authored as `bighair <mjobobs@gmail.com>`. Pushing needs a personal access token as the password, or SSH. Visibility is set on GitHub (Settings, General, Danger Zone).
+- **Tracked in git:** the design, `imports/`, `lib/`, `analog-simulations/`, `colours/`, `cad/` (WAGO files only), `README.md`, `PROJECT_NOTES.md` and `.kiro/steering/project.md`.
+- **Not tracked (`.gitignore`):** `export/`, `production/`, `cad/tas5825m.pdf`, `.agents/`, `.claude/`, `dist/`, `node_modules/`, `.tscircuit/`.
+- **tscircuit package:** `jarvis-speaker`, currently version 1.0.1. The package page description comes from `package.json` on `tsci push`.
+- **Publishing workflow:**
+  1. Move `export/`, `production/` and `cad/tas5825m.pdf` to `~/Kiro_Projects/jarvis-speaker-private/`, because `tsci push` ignores `.gitignore` and would upload them.
+  2. Run `npx tsci push`, picking Private at the prompt if you don't want the design public.
+  3. Move the files back.
+  4. `tsci push` bumps the version in `package.json`. Commit that change and run `git push`.
+- Keep `cad/235-402_331-000.step`. The WAGO component loads it and the build fails without it.
+- **GitHub link on tscircuit** (untested): `npx tsci registry packages update --package-name <user>/jarvis-speaker --github-repo bighair/jarvis-speaker`. It needs the tscircuit GitHub App installed on the repo and may return `403 repository_not_accessible`. It's not known whether it removes the need for `tsci push`.
+- **Kiro context:** chat history lives in `~/.kiro/sessions/` and is keyed by folder path, so it doesn't follow a rename. Old session: `~/.kiro/sessions/2d5448477bceefc4/` (path `smart-speaker-adapter`). The steering file and these notes are the project's own record. Ask Kiro to update these notes at the end of each working session.
+- The folder `analogusimulations/` was renamed `analog-simulations/`.
