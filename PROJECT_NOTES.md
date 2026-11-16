@@ -20,7 +20,7 @@ Rebuilt from the Kiro session "Smart speaker board: legends, schematic, 3D" (Nov
 
 ## Decisions and why
 - **24 V kept** (not 18 V). Max power is about 30 W into 8 ohm at 24 V and about 17 W at 18 V. Costs nothing on the board and keeps the speaker choice open. Cap volume in ESPHome once speakers are chosen, especially for 4 ohm.
-- **Supply:** Mean Well HDR-30-24 (regulated 24 V DC, 36 W) is fine electrically, but one unit only covers about one board at peak. Size supplies for the number of boards. Trimmer range is 21.6 to 29 V, so set it to 24 V (amp recommended maximum is 26.4 V).
+- **Supply:** Mean Well HDR-30-24 (regulated 24 V DC, 36 W) is fine electrically. Measured on two POC boards (two 8 ohm speakers, 24 V, full volume, bench supply): about 0.2 A, read from the supply display, not a peak measurement. At that draw one HDR-30-24 (1.5 A) feeds several boards. The earlier estimate of about 30 W per board was the amp's full-scale limit into 8 ohm, not typical use. Before settling on supply sizes for 16 boards, check with loud bass-heavy material and a test tone. Trimmer range is 21.6 to 29 V, so set it to 24 V (amp recommended maximum is 26.4 V).
 - **Stayed on 4 layers.** A 2-layer test had 4 routing errors and cut the only ground plane with long signal runs.
 - **Datasheet fixes (TAS5825M):**
   - PBTL pairing corrected to TI section 10.2.5 (OUT_A+ with OUT_A-, OUT_B- with OUT_B+). The first version would have shorted the output stages.

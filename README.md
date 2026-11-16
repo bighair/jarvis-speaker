@@ -30,16 +30,30 @@ The design is written in [tscircuit](https://tscircuit.com) (TypeScript and Reac
 
 ## Getting started
 
-You need [Bun](https://bun.sh) or Node.js. Then:
+1. Install [Node.js](https://nodejs.org) (or [Bun](https://bun.sh)), then install the tscircuit CLI, which provides the `tsci` command:
+   ```
+   npm install -g tscircuit      # or: bun install -g tscircuit
+   tsci --version                # check it installed
+   ```
+2. Clone the repository and install its dependencies:
+   ```
+   git clone https://github.com/bighair/jarvis-speaker.git
+   cd jarvis-speaker
+   npm install                   # or: bun install
+   ```
+3. Start the local server from the project folder:
+   ```
+   tsci dev
+   ```
+   Open http://localhost:3020. The browser view shows the schematic (three sheets), the PCB, the 3D model and the analog simulations. It also has a System tab with a block diagram of the whole design. Pick a file in the left-hand list, such as `index.circuit.tsx` for the board. Use `tsci dev --port <number>` if port 3020 is taken.
+4. Build and check the design:
+   ```
+   tsci build                    # builds the board and reports errors
+   tsci build analog-simulations/pdn-timing.circuit.tsx   # build one file
+   npm run typecheck             # TypeScript check
+   ```
 
-```
-bun install        # or: npm install
-bun run dev        # opens the tscircuit browser view (schematic, PCB, 3D, simulations)
-bun run build      # builds the board and checks it
-bun run typecheck  # TypeScript check
-```
-
-The browser view also has a System tab with a block diagram of the whole design.
+If you'd rather not install the CLI globally, run `npx tsci dev` inside the project after `npm install`.
 
 ## Manufacturing
 
@@ -55,7 +69,7 @@ Use ESPHome with its TAS5825M driver, and set the amp to PBTL mode. The I2C addr
 ## Known risks
 
 - The amp has never driven a real load, and the filter inductors are marginal for 4 ohm speakers at full power. Cap the volume in ESPHome until you've measured.
-- The mains-side supply is out of scope. Use a regulated 24 V DC supply, and size it for the number of boards it feeds. One Mean Well HDR-30-24 only covers about one board at peak.
+- The mains-side supply is out of scope. Use a regulated 24 V DC supply, and size it for the number of boards it feeds. Two POC boards driving two 8 ohm speakers at full volume from a bench supply drew about 0.2 A at 24 V (a supply display reading, not a peak measurement). On that basis a 36 W Mean Well HDR-30-24 (1.5 A) can feed several boards, but test with loud bass-heavy material before relying on it. The amp can draw far more at full-scale output.
 - Mains wiring must be done by a qualified person.
 
 ## Licence
