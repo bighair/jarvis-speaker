@@ -47,11 +47,11 @@ Rebuilt from the Kiro session "Smart speaker board: legends, schematic, 3D" (Nov
 - **Settings:** FR-4 4 layer 1.6 mm, lead-free HASL, 0.5 oz inner copper, chosen to keep the proof-of-concept cost down. Consider ENIG on a later run. It keeps bare test pads probe-friendly and spares last longer. OSP was considered and not chosen.
 - Not HDI. Standard 0.6/0.3 mm through vias and 0.25 mm minimum tracks.
 
-## Simulations (`analogusimulations/`)
+## Simulations (`analog-simulations/`)
 - `pdn-timing`: PDN stays under 0.8 V until IO17 goes high, PVDD and 3.3 V are stable well before that. The 1.5 ms buck soft-start is an assumption.
 - `inrush`: hot-plug into about 440 uF of bulk capacitance.
 - `lc-filter-time`: runs in the browser view (square-wave source).
-- `lc-filter-acsweep`: needs ngspice. It fails in the browser view, so run it from the CLI with `npx tsci build analogusimulations/lc-filter-acsweep.circuit.tsx --simulation-svgs`.
+- `lc-filter-acsweep`: needs ngspice. It fails in the browser view, so run it from the CLI with `npx tsci build analog-simulations/lc-filter-acsweep.circuit.tsx --simulation-svgs`.
 - tscircuit has no models for the TAS5825M, LMR51420 or ESP32, so these only cover the passive networks.
 - Colour previews for all 7 JLCPCB mask colours are in `colours/`.
 

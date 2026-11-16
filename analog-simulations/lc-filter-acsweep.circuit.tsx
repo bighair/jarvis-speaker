@@ -4,8 +4,8 @@ import * as React from "react"
  * Speaker output LC filter, AC sweep (per leg of the PBTL output).
  *
  * NOTE: AC sweeps need ngspice, which only the CLI has. Run it with
- *   npx tsci build analogusimulations/lc-filter-acsweep.circuit.tsx --simulation-svgs
- * and open dist/analogusimulations/lc-filter-acsweep/simulation.svg. The browser
+ *   npx tsci build analog-simulations/lc-filter-acsweep.circuit.tsx --simulation-svgs
+ * and open dist/analog-simulations/lc-filter-acsweep/simulation.svg. The browser
  * preview cannot run this file; lc-filter-time.circuit.tsx is the browser version.
  *
  * The differential filter is symmetric: each leg has L = 10 uH in series and

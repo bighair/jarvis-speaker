@@ -13,5 +13,5 @@ tscircuit PCB project: a 74 x 62 mm, 4-layer board that turns a passive speaker 
 - Use through vias only. Blind vias make JLCONE select HDI and block Economic PCBA.
 - Treat `export/` and `production/` as generated or order files. They are not tracked in git. Regenerate them rather than editing by hand. Gerbers, BOM and CPL must match the design.
 - Keep BOM, CPL and the LCSC part numbers in `index.circuit.tsx` in sync.
-- Browser-view simulations in `analogusimulations/` must use the built-in simulator. A file that sets `spiceEngine="ngspice"` shows nothing in the browser.
+- Browser-view simulations in `analog-simulations/` must use the built-in simulator. A file that sets `spiceEngine="ngspice"` shows nothing in the browser.
 - Ask before publishing. Never push `export/`, `production/` or `cad/tas5825m.pdf` to tscircuit or GitHub.
