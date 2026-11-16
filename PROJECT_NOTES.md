@@ -1,0 +1,69 @@
+# Jarvis Speaker: project notes
+
+Rebuilt from the Kiro session "Smart speaker board: legends, schematic, 3D" (Nov 12 to Nov 16, 2026, 45 prompts), stored under the old folder name `smart-speaker-adapter`. These notes record decisions and status. The code in `index.circuit.tsx` is the source of truth.
+
+## Goal and requirements
+- Board that turns a passive speaker into a smart speaker for Home Assistant.
+- 24 V DC input (maximum), ESPHome with Sendspin, one board per speaker. About 16 speakers eventually, 2 or more in the larger communal rooms.
+- Speaker impedance is not chosen yet. The amp supports 4 to 8 ohm. Avoid 2 ohm and 70/100 V line speakers.
+- Mounted on the back of the speaker above the speaker terminals. Power in and speaker out are both on the bottom edge.
+
+## Architecture
+- 24 V in (WAGO 235-402/331-000, C7461083) -> PTC fuse (1812, 30 V or more, 1.5 to 2 A hold) -> P-FET reverse-polarity protection (zener on gate, pull-down) -> ferrite bead FB1 + SMBJ24A TVS -> `PVDD_24V`.
+- LMR51420 buck makes 3.3 V from PVDD or USB 5 V (two SS34 diodes).
+- ESP32-S3-WROOM-1-N16R8 (PSRAM needed for Sendspin; avoid GPIO35 to 37) drives the TAS5825M over 3-wire I2S, I2C and PDN. Amp FAULT goes back to the ESP32. USB-C on GPIO19/20 for flashing.
+- TAS5825M in mono PBTL mode -> 10 uH + 0.68 uF LC filter (SRP7050TA-100M inductors, C2041441) -> speaker terminal.
+- Monitoring: PVDD voltage on IO4, speaker DC-detect dividers on IO5 (blocks amp enable if 24 V is wired to the speaker terminal).
+- Footprints for an I2S MEMS mic and an action button are on the board but unfitted (voice satellite option later).
+- Board: 74 x 62 mm, 4 layers, 4 mm corner radius. Two non-plated M3 mounting holes with copper kept clear.
+- Main file `index.circuit.tsx`. Helpers: `lib/strokeText` (silkscreen text with a 0.16 mm stroke), `lib/systemDiagram` (System tab diagram). Real JLCPCB/EasyEDA parts are in `imports/`.
+
+## Decisions and why
+- **24 V kept** (not 18 V). Max power is about 30 W into 8 ohm at 24 V and about 17 W at 18 V. Costs nothing on the board and keeps the speaker choice open. Cap volume in ESPHome once speakers are chosen, especially for 4 ohm.
+- **Supply:** Mean Well HDR-30-24 (regulated 24 V DC, 36 W) is fine electrically, but one unit only covers about one board at peak. Size supplies for the number of boards. Trimmer range is 21.6 to 29 V, so set it to 24 V (amp recommended maximum is 26.4 V).
+- **Stayed on 4 layers.** A 2-layer test had 4 routing errors and cut the only ground plane with long signal runs.
+- **Datasheet fixes (TAS5825M):**
+  - PBTL pairing corrected to TI section 10.2.5 (OUT_A+ with OUT_A-, OUT_B- with OUT_B+). The first version would have shorted the output stages.
+  - I2C address 0x4C (R_ADR is 0 ohm), the ESPHome default.
+  - Bootstrap caps 0.47 uF. PVDD decoupling 100 nF + 10 uF 50 V per pin pair. DVDD 100 nF + 4.7 uF.
+- **Review decisions (5):**
+  - Reverse-polarity P-FET.
+  - Speaker DC detect by divider.
+  - PTC fuse.
+  - Non-plated mounting holes.
+  - Mic and button footprints unfitted.
+- **High-current copper** is drawn as solid pours because the autorouter treats trace widths as a suggestion. PVDD is an inner plane, switch nodes and SPK+ are top pours, SPK- is an inner pour. 9 thermal vias under the amp.
+- **Silkscreen:** all labels are stroke text, about 1 mm tall. Bottom labels are mirrored. Reference designators are shown for 16 larger parts only. Board name is "Jarvis Speaker v1.0".
+- **Unfitted parts (DNP) on purpose:** C_FF, R_SNB_N, C_SNB_N, C_SNB_P, R_SNB_P. Pads exist for later EMI or transient tuning.
+- **Inductor check:** SRP7050TA-100M is fine for 8 ohm. For 4 ohm at full power it is marginal (peaks about 6 to 7 A against a 7.5 A saturation and a 4 A rated current), so cap the volume.
+- **Blind vias removed.** Two vias under the amp were blind, which made JLCONE select HDI and blocked Economic PCBA. They are now through vias.
+
+## Manufacturing (JLCPCB)
+- Files for the order are in `export/jlcpcb/` (`gerbers.zip`, `BOM.csv`, `CPL.csv`). KiCad 10 export is in `export/kicad-v10/`.
+- 14 original part numbers were not in the JLCPCB catalogue and were substituted. All 70 parts have LCSC numbers and match the design. The BOM excludes DNP parts, test points, fiducials and mounting holes.
+- **Economic PCBA is not available.** JLCPCB will only place the ESP32 module under Standard PCBA, which needs boards of 70 mm or more per side plus 5 mm edge rails (V-cut). Boards arrive 74 x 62 mm with the rails attached. Decision: accept the rails, do not resize.
+- **Bulk caps:** C178549 (EEEFK1H221P) had 5 in stock. For the 5-board run the idle stock from other customers is being bought and used via My Parts Lib. For later runs, EEEFK1H221GP (C343913) is the identical part (only the part number changes).
+- **JLCPCB production files reviewed** (`production/`): they match the design. Changes are normal: inner-layer pad removal, V-cut mask clearance, rails and fiducials on the rails.
+- **Settings:** FR-4 4 layer 1.6 mm, lead-free HASL, 0.5 oz inner copper, chosen to keep the proof-of-concept cost down. Consider ENIG on a later run. It keeps bare test pads probe-friendly and spares last longer. OSP was considered and not chosen.
+- Not HDI. Standard 0.6/0.3 mm through vias and 0.25 mm minimum tracks.
+
+## Simulations (`analogusimulations/`)
+- `pdn-timing`: PDN stays under 0.8 V until IO17 goes high, PVDD and 3.3 V are stable well before that. The 1.5 ms buck soft-start is an assumption.
+- `inrush`: hot-plug into about 440 uF of bulk capacitance.
+- `lc-filter-time`: runs in the browser view (square-wave source).
+- `lc-filter-acsweep`: needs ngspice. It fails in the browser view, so run it from the CLI with `npx tsci build analogusimulations/lc-filter-acsweep.circuit.tsx --simulation-svgs`.
+- tscircuit has no models for the TAS5825M, LMR51420 or ESP32, so these only cover the passive networks.
+- Colour previews for all 7 JLCPCB mask colours are in `colours/`.
+
+## Open items and risks
+- No hardware has been built. The amp has never driven a real load and the schematic has had no independent review.
+- ESPHome needs a TAS5825M driver config. Firmware must wait at least 5 ms between PDN high and I2S clocks starting. Check with a scope on PDN and LRCLK.
+- Buck PFM versus forced-PWM question is still open (noted in the code next to U_BUCK).
+- The KiCad export still carries the old part numbers in its fields. Re-export if you want them updated.
+- 14 cosmetic silkscreen overlaps remain in KiCad DRC (between stock outlines).
+- Five long track segments appear after the last re-route (the T37 reply was cut off, so check this one in the 3D and PCB views).
+- Publishing to tscircuit (`npx tsci login`, `npx tsci auth whoami`, `npx tsci push`):
+  - Pick Private if you don't want the design public.
+  - Leave out `export/`, `production/` (contains order details) and `cad/tas5825m.pdf` (copyrighted).
+  - Keep `cad/235-402_331-000.step` because the WAGO component loads it and the build fails without it.
+  - The package name comes from `package.json` and is now `jarvis-speaker`.
