@@ -38,3 +38,7 @@ production/
 
 # Copyrighted datasheet
 cad/tas5825m.pdf
+
+# ESPHome secrets and build output
+esphome/secrets.yaml
+esphome/.esphome/

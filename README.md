@@ -14,7 +14,7 @@ The design is written in [tscircuit](https://tscircuit.com) (TypeScript and Reac
 - **Output:** a 10 uH + 0.68 uF LC filter per leg into a WAGO speaker terminal, for 4 to 8 ohm speakers. At 24 V the amp can deliver about 30 W into 8 ohm (an estimate from the datasheet, not a measurement).
 - **3.3 V rail:** an LMR51420 buck converter, powered from the 24 V rail or from USB 5 V through an OR-ing diode pair.
 - **Protection and monitoring:** a divider reads the supply voltage on IO4. Another divider on IO5 detects voltage wrongly applied to the speaker terminal, so firmware can refuse to enable the amp.
-- **Options on the board:** footprints for an I2S MEMS microphone and an action button are placed but left unfitted, for a later voice-satellite build. Snubber and feed-forward parts are also unfitted and can be added for EMI tuning.
+- **Options on the board:** snubber and feed-forward parts are placed but unfitted, and can be added for EMI tuning. There is no microphone, so this revision can't act as a voice satellite. The BOOT button doubles as a user button in firmware.
 
 ## Repository layout
 
@@ -23,6 +23,7 @@ The design is written in [tscircuit](https://tscircuit.com) (TypeScript and Reac
 | `index.circuit.tsx` | The board design and schematic (three sheets: Power, ESP32, Amplifier) |
 | `imports/` | Footprints and 3D models for the main parts, imported from JLCPCB/EasyEDA |
 | `lib/` | Silkscreen stroke text and the system block diagram |
+| `esphome/` | ESPHome configuration for the board (Sendspin player, amp controls, fault and supply monitoring) |
 | `analog-simulations/` | SPICE simulations: PDN timing, hot-plug inrush and the output filter |
 | `colours/` | Board previews in each JLCPCB solder mask colour |
 | `cad/` | WAGO terminal STEP model, datasheet and KiCad files |
@@ -64,7 +65,16 @@ If you'd rather not install the CLI globally, run `npx tsci dev` inside the proj
 
 ## Firmware
 
-Use ESPHome with its TAS5825M driver, and set the amp to PBTL mode. The I2C address is 0x4C (the default). Wait at least 5 ms between PDN going high and the I2S clocks starting, as the amp's datasheet requires.
+`esphome/jarvis-speaker.yaml` is the ESPHome configuration. It needs ESPHome 2026.11 or newer. Copy `esphome/secrets.example.yaml` to `secrets.yaml` and fill it in. The first flash goes over USB-C: hold BOOT, tap RST, release BOOT. After that, update over the air.
+
+It gives you:
+- a Sendspin and media player endpoint, with the amp mixing stereo down to mono in hardware
+- an amp switch (deep sleep when idle), mixer mode select and a "clear faults" button
+- fault sensors read from the amp, plus the hardware FAULT pin
+- supply voltage, a supply over-voltage alert and a check for voltage on the speaker terminals
+- the BOOT button as a Home Assistant entity
+
+The I2C address is 0x4C. The `tas58xx` component handles the PDN timing for you.
 
 ## Known risks
 

@@ -14,7 +14,7 @@ Rebuilt from the Kiro session "Smart speaker board: legends, schematic, 3D" (Nov
 - ESP32-S3-WROOM-1-N16R8 (PSRAM needed for Sendspin; avoid GPIO35 to 37) drives the TAS5825M over 3-wire I2S, I2C and PDN. Amp FAULT goes back to the ESP32. USB-C on GPIO19/20 for flashing.
 - TAS5825M in mono PBTL mode -> 10 uH + 0.68 uF LC filter (SRP7050TA-100M inductors, C2041441) -> speaker terminal.
 - Monitoring: PVDD voltage on IO4, speaker DC-detect dividers on IO5 (blocks amp enable if 24 V is wired to the speaker terminal).
-- Footprints for an I2S MEMS mic and an action button are on the board but unfitted (voice satellite option later).
+- No microphone or action button on this revision. The review decision to add unfitted footprints (see below) is not present in `index.circuit.tsx`, so voice-satellite use needs a board revision. The BOOT button is the only user button.
 - Board: 74 x 62 mm, 4 layers, 4 mm corner radius. Two non-plated M3 mounting holes with copper kept clear.
 - Main file `index.circuit.tsx`. Helpers: `lib/strokeText` (silkscreen text with a 0.16 mm stroke), `lib/systemDiagram` (System tab diagram). Real JLCPCB/EasyEDA parts are in `imports/`.
 
@@ -31,7 +31,7 @@ Rebuilt from the Kiro session "Smart speaker board: legends, schematic, 3D" (Nov
   - Speaker DC detect by divider.
   - PTC fuse.
   - Non-plated mounting holes.
-  - Mic and button footprints unfitted.
+  - Mic and button footprints unfitted (agreed in review, but not in the design file as of the ESPHome work).
 - **High-current copper** is drawn as solid pours because the autorouter treats trace widths as a suggestion. PVDD is an inner plane, switch nodes and SPK+ are top pours, SPK- is an inner pour. 9 thermal vias under the amp.
 - **Silkscreen:** all labels are stroke text, about 1 mm tall. Bottom labels are mirrored. Reference designators are shown for 16 larger parts only. Board name is "Jarvis Speaker v1.0".
 - **Unfitted parts (DNP) on purpose:** C_FF, R_SNB_N, C_SNB_N, C_SNB_P, R_SNB_P. Pads exist for later EMI or transient tuning.
@@ -63,6 +63,19 @@ Rebuilt from the Kiro session "Smart speaker board: legends, schematic, 3D" (Nov
 - The KiCad export still carries the old part numbers in its fields. Re-export if you want them updated.
 - 14 cosmetic silkscreen overlaps remain in KiCad DRC (between stock outlines).
 - Five long track segments appear after the last re-route (the T37 reply was cut off, so check this one in the 3D and PCB views).
+
+## Firmware (`esphome/jarvis-speaker.yaml`)
+- Written for this board, not adapted from the prototype's PCM5122 setup. Needs ESPHome 2026.11 or newer. Validated with `esphome config` and a full compile on 2026.11.0b3 (about 1.4 MB firmware). It has not run on hardware.
+- Pins: I2C SDA GPIO8 and SCL GPIO9, I2S BCLK GPIO14, LRCLK GPIO15, DOUT GPIO16, amp PDN GPIO17, amp FAULT GPIO18, supply sense GPIO4, speaker DC detect GPIO5, status LED GPIO21, BOOT button GPIO0.
+- Amp: `tas58xx` model tas5825m, PBTL, `mixer_mode: mono`, address 0x4C, analog gain -2 dB (29.5 V peak at 0 dB, so -2 dB suits a 24 V rail), digital volume -60 to 0 dB. `fault_output: gpio0` is required because FAULT is on the amp's GPIO0 (the default is GPIO1, not connected).
+- I2S sends full stereo and the amp mixes it down. The I2S speaker timeout is 2 s so the clock stops when idle and the amp outputs go Hi-Z.
+- The amp goes into deep sleep 2 s after playback stops, and is activated from the media player. Activation is blocked when voltage is found on the speaker terminals.
+- Speaker voltage check: the divider on IO5 reads (V+ + V-)/12. An active amp drives both legs to about half the supply, so the check only runs while the amp is asleep (outputs off). Above 6 V on the summed legs counts as a fault.
+- Supply sense on IO4 reads the 100k/10k divider (x11). Alert above 26.4 V.
+- Things the old prototype config had that are gone: the mute GPIO and switch (the amp has no mute pin, and PDN handles power), `timeout: never` on the I2S speaker, the ESP32 WROVER board settings and chip revision options.
+- Not exposed: `modulation` (1SPW) is left at the default BD mode. The inductor sizing assumed BD mode at 384 kHz. Try 1SPW only after measuring amp temperature on a real board.
+- The board has no spare GPIOs broken out, so extra inputs and outputs need a revision.
+- Prototype fallback AP password was in the old YAML. It is now `fallback_ap_password` in secrets. Change the old one if the device is still in use.
 
 ## Repository and publishing
 - **GitHub:** `https://github.com/bighair/jarvis-speaker` (branch `main`). Commits are authored as `bighair <mjobobs@gmail.com>`. Pushing needs a personal access token as the password, or SSH. Visibility is set on GitHub (Settings, General, Danger Zone).

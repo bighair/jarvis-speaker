@@ -1,0 +1,413 @@
+# ESPHome configuration for the Jarvis Speaker board (v1.0)
+# ESP32-S3-WROOM-1-N16R8 + TAS5825M mono PBTL amplifier. Pin numbers come from
+# index.circuit.tsx. Needs ESPHome 2026.11 or newer: the `tas58xx` switch, select
+# and `fault_output` option are not in 2026.10. Checked with `esphome config` on
+# 2026.11.0b3.
+#
+# First flash over USB-C (native USB, GPIO19/20): hold BOOT, tap RST, release BOOT.
+# After that, update over the air.
+#
+# Not available on the board: microphone, user buttons other than BOOT/RST, and
+# any exposed GPIO. The power LED is wired straight to the 24 V rail.
+
+substitutions:
+  devicename: "speaker-garden-room-1"
+  friendly_devicename: Speaker Garden Room 1
+
+  # Board pins
+  pin_i2c_sda: GPIO8
+  pin_i2c_scl: GPIO9
+  pin_i2s_bclk: GPIO14
+  pin_i2s_lrclk: GPIO15
+  pin_i2s_dout: GPIO16
+  pin_amp_pdn: GPIO17          # TAS5825M PDN, 10k pull-down on the board
+  pin_amp_fault: GPIO18        # TAS5825M FAULTZ, open drain, 10k pull-up on the board
+  pin_pvdd_sense: GPIO4        # 100k/10k divider from the 24 V rail (x11)
+  pin_spk_detect: GPIO5        # DC detect on both speaker legs (x12, see notes below)
+  pin_status_led: GPIO21       # blue LED, active high
+  pin_button: GPIO0            # BOOT button, usable as a user button once running
+
+  # Audio tuning
+  player_buffer_size: "2097152"
+  # Maximum digital volume. 0 dB is full scale. Lower it to protect the speaker.
+  # Volume 0 to 100 % maps linearly in dB between volume_min_db and volume_max_db.
+  volume_min_db: "-60dB"
+  volume_max_db: "0dB"
+  # Analog gain sets the peak output swing: 0 dB = 29.5 V, -0.5 dB = 27.85 V
+  # (datasheet table 9-2). -2 dB gives about 23.4 V, which suits a 24 V rail
+  # without clipping first. Use -1 dB if the supply is trimmed to 26 V.
+  amp_analog_gain: "-2dB"
+
+esphome:
+  name: ${devicename}
+  friendly_name: ${friendly_devicename}
+  on_boot:
+    - priority: -100
+      then:
+        # The amp starts in play mode. With no I2S clock its outputs are Hi-Z.
+        # Put it in deep sleep once the system is up, which is also when the
+        # speaker-terminal voltage check is valid.
+        - delay: 5s
+        - if:
+            condition:
+              media_player.is_idle: external_media_player
+            then:
+              - tas58xx.deactivate: amp
+
+esp32:
+  board: esp32-s3-devkitc-1
+  flash_size: 16MB
+  framework:
+    type: esp-idf
+
+# N16R8 module: 8 MB octal PSRAM (uses GPIO35 to 37, which the board leaves free)
+psram:
+  mode: octal
+  speed: 80MHz
+
+logger:
+  level: INFO
+  # Log over the USB-C port. Use `hardware_uart: UART0` for the TX/RX test pads.
+  hardware_uart: USB_SERIAL_JTAG
+
+api:
+  encryption:
+    key: !secret speaker_garden_room_1__encryption_key
+
+ota:
+  - platform: esphome
+    encryption:
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  min_auth_mode: WPA2
+  power_save_mode: none
+  fast_connect: true
+  ap:
+    ssid: "${friendly_devicename} Fallback"
+    password: !secret fallback_ap_password
+
+network:
+  enable_high_performance: true
+
+captive_portal:
+
+# ---------------------------------------------------------
+# HARDWARE
+# ---------------------------------------------------------
+i2c:
+  sda: ${pin_i2c_sda}
+  scl: ${pin_i2c_scl}
+  scan: true
+  id: bus_a
+
+i2s_audio:
+  - id: i2s_out
+    i2s_lrclk_pin: ${pin_i2s_lrclk}
+    i2s_bclk_pin: ${pin_i2s_bclk}
+
+# TAS5825M, I2C address 0x4C (R_ADR = 0 ohm). The component pulses PDN on boot,
+# then writes the settings. No MCLK is needed.
+audio_dac:
+  - platform: tas58xx
+    model: tas5825m
+    id: amp
+    i2c_id: bus_a
+    address: 0x4C
+    enable_pin: ${pin_amp_pdn}
+    # One speaker driven by both output stages (the board wires OUT_A+/A- to SPK+
+    # and OUT_B+/B- to SPK-). The amp mixes left and right into the speaker.
+    dac_mode: pbtl
+    mixer_mode: mono
+    analog_gain: ${amp_analog_gain}
+    volume_min_db: ${volume_min_db}
+    volume_max_db: ${volume_max_db}
+    update_interval: 1s
+    # The FAULT pin is on the amp's GPIO0 on this board. The default is GPIO1,
+    # which is not connected here, so this must be gpio0.
+    fault_output: gpio0
+
+speaker:
+  - platform: i2s_audio
+    id: amp_speaker
+    i2s_audio_id: i2s_out
+    audio_dac: amp
+    dac_type: external
+    i2s_dout_pin: ${pin_i2s_dout}
+    # Send full stereo. The amp mixer turns it into mono at the correct level.
+    channel: stereo
+    sample_rate: 48000
+    bits_per_sample: 32bit
+    # Let the I2S clock stop when idle. The amp outputs go Hi-Z with no clock,
+    # which saves power and allows the speaker-terminal voltage check.
+    timeout: 2s
+    buffer_duration: 1000ms
+  - platform: mixer
+    id: mixing_speaker
+    output_speaker: amp_speaker
+    num_channels: 2
+    task_stack_in_psram: true
+    source_speakers:
+      - id: announcement_mixing_input
+        timeout: never
+      - id: media_mixing_input
+        timeout: never
+  - platform: resampler
+    id: announcement_resampling_speaker
+    output_speaker: announcement_mixing_input
+    sample_rate: 48000
+    bits_per_sample: 16
+  - platform: resampler
+    id: media_resampling_speaker
+    output_speaker: media_mixing_input
+    sample_rate: 48000
+    bits_per_sample: 16
+
+# ---------------------------------------------------------
+# AUDIO SOURCES AND PLAYERS
+# ---------------------------------------------------------
+sendspin:
+  id: sendspin_hub
+  task_stack_in_psram: true
+
+http_request:
+  buffer_size_rx: 2048
+
+media_source:
+  - platform: audio_http
+    id: http_announcement_source
+    buffer_size: 250000
+  - platform: audio_http
+    id: http_media_source
+    buffer_size: 500000
+  - platform: sendspin
+    id: sendspin_media_source
+    buffer_size: ${player_buffer_size}
+    static_delay_adjustable: true
+    task_stack_in_psram: true
+    decode_memory: psram
+
+media_player:
+  - platform: sendspin
+    name: Sendspin Group Media Player
+    id: sendspin_group_media_player
+  - platform: speaker_source
+    id: external_media_player
+    name: Media Player
+    announcement_pipeline:
+      format: NONE
+      num_channels: 1
+      sample_rate: 48000
+      speaker: announcement_resampling_speaker
+      sources:
+        - http_announcement_source
+    media_pipeline:
+      format: NONE
+      num_channels: 2
+      sample_rate: 48000
+      speaker: media_resampling_speaker
+      sources:
+        - http_media_source
+        - sendspin_media_source
+    volume_increment: 0.05
+    # Wake the amp when audio starts, unless something is driving the speaker
+    # terminals. Put it to sleep after 2 s idle. Waking takes a few ms, so the
+    # very start of a sound can be clipped. Remove the sleep handling if that
+    # bothers you.
+    on_play:
+      - if:
+          condition:
+            switch.is_off: amp_active
+          then:
+            - if:
+                condition:
+                  binary_sensor.is_off: speaker_voltage_present
+                then:
+                  - tas58xx.activate: amp
+                else:
+                  - logger.log:
+                      level: ERROR
+                      format: "Voltage present on the speaker terminals. Amp not activated."
+    on_announcement:
+      - if:
+          condition:
+            switch.is_off: amp_active
+          then:
+            - if:
+                condition:
+                  binary_sensor.is_off: speaker_voltage_present
+                then:
+                  - tas58xx.activate: amp
+    on_idle:
+      - delay: 2s
+      - if:
+          condition:
+            media_player.is_idle: external_media_player
+          then:
+            - tas58xx.deactivate: amp
+
+# ---------------------------------------------------------
+# AMPLIFIER CONTROLS
+# ---------------------------------------------------------
+switch:
+  # ON = amp active, OFF = deep sleep. Turning ON does not check the speaker
+  # terminals, use the media player for the checked path.
+  - platform: tas58xx
+    activate:
+      name: "Amplifier Active"
+      id: amp_active
+
+select:
+  - platform: tas58xx
+    mixer_mode:
+      name: "Amplifier Mixer Mode"
+
+button:
+  - platform: restart
+    name: Restart Button
+    id: button_restart_1
+  # Clears faults and restarts the output. DC and over-current faults stay latched
+  # until this runs. Fix the cause first (shorted or wrong speaker wiring).
+  - platform: template
+    name: "Amplifier Clear Faults"
+    entity_category: config
+    on_press:
+      - if:
+          condition:
+            binary_sensor.is_off: speaker_voltage_present
+          then:
+            - tas58xx.activate: amp
+
+# ---------------------------------------------------------
+# SENSORS
+# ---------------------------------------------------------
+status_led:
+  pin: ${pin_status_led}
+
+sensor:
+  # Supply voltage after the reverse-polarity FET, through the 100k/10k divider.
+  - platform: adc
+    id: pvdd_voltage
+    name: "Supply Voltage"
+    pin: ${pin_pvdd_sense}
+    attenuation: 12db
+    samples: 16
+    update_interval: 10s
+    unit_of_measurement: "V"
+    device_class: voltage
+    state_class: measurement
+    accuracy_decimals: 1
+    entity_category: diagnostic
+    filters:
+      - multiply: 11
+  # Both speaker legs join at one node through 100k each, with 10k to ground.
+  # Node voltage = (V+ + V-) / 12. Only meaningful while the amp output is Hi-Z.
+  - platform: adc
+    id: speaker_node_voltage
+    pin: ${pin_spk_detect}
+    attenuation: 12db
+    samples: 16
+    update_interval: 2s
+    internal: true
+    filters:
+      - multiply: 12
+  - platform: internal_temperature
+    name: "ESP32 Temperature"
+    entity_category: diagnostic
+  - platform: wifi_signal
+    name: "WiFi Signal"
+    update_interval: 60s
+    entity_category: diagnostic
+  - platform: uptime
+    name: "Uptime"
+    entity_category: diagnostic
+
+binary_sensor:
+  # Foreign voltage on the speaker terminals (for example the 24 V feed wired to
+  # the speaker output). The check only runs while the amp sleeps, because an
+  # active amp drives the terminals to about half the supply. Above 6 V on the
+  # summed legs counts as a fault.
+  - platform: template
+    id: speaker_voltage_present
+    name: "Speaker Terminal Voltage"
+    device_class: problem
+    entity_category: diagnostic
+    lambda: |-
+      if (id(amp_active).state) return {};
+      if (isnan(id(speaker_node_voltage).state)) return {};
+      return id(speaker_node_voltage).state > 6.0;
+
+  # Supply above the TAS5825M recommended maximum of 26.4 V.
+  - platform: template
+    name: "Supply Over Voltage"
+    device_class: problem
+    entity_category: diagnostic
+    lambda: |-
+      if (isnan(id(pvdd_voltage).state)) return {};
+      return id(pvdd_voltage).state > 26.4;
+
+  # BOOT button, free to use once the firmware is running. Create automations in
+  # Home Assistant from this entity (click, double click, long press).
+  - platform: gpio
+    id: user_button
+    name: "Button"
+    pin:
+      number: ${pin_button}
+      mode:
+        input: true
+        pullup: true
+      inverted: true
+      ignore_strapping_warning: true
+    filters:
+      - delayed_on: 50ms
+      - delayed_off: 50ms
+
+  # Hardware FAULT line (active low, open drain with a 10k pull-up on the board).
+  - platform: gpio
+    name: "Amplifier FAULT Pin"
+    pin:
+      number: ${pin_amp_fault}
+      inverted: true
+    device_class: problem
+    entity_category: diagnostic
+
+  # Amp fault registers, read over I2C every second.
+  - platform: tas58xx
+    have_fault:
+      name: "Amplifier Fault"
+    left_channel_over_current:
+      name: "Amplifier Over Current A"
+    right_channel_over_current:
+      name: "Amplifier Over Current B"
+    left_channel_dc_fault:
+      name: "Amplifier DC Fault A"
+    right_channel_dc_fault:
+      name: "Amplifier DC Fault B"
+    pvdd_over_voltage:
+      name: "Amplifier Supply Over Voltage"
+    pvdd_under_voltage:
+      name: "Amplifier Supply Under Voltage"
+    over_temp_shutdown:
+      name: "Amplifier Over Temperature Shutdown"
+    over_temp_warning:
+      name: "Amplifier Over Temperature Warning"
+    over_temp_146c_warning:
+      name: "Amplifier 146C Warning"
+    left_channel_cbc_over_current_warning:
+      name: "Amplifier Current Limit Warning A"
+    right_channel_cbc_over_current_warning:
+      name: "Amplifier Current Limit Warning B"
+
+text_sensor:
+  - platform: wifi_info
+    ip_address:
+      name: IP Address
+    ssid:
+      name: SSID
+      icon: "mdi:access-point-network"
+    mac_address:
+      name: MAC Address
+  - platform: sendspin
+    type: pairing_code
+    name: "Sendspin Pairing Code"
