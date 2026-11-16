@@ -14,7 +14,7 @@ Rebuilt from the Kiro session "Smart speaker board: legends, schematic, 3D" (Nov
 - ESP32-S3-WROOM-1-N16R8 (PSRAM needed for Sendspin; avoid GPIO35 to 37) drives the TAS5825M over 3-wire I2S, I2C and PDN. Amp FAULT goes back to the ESP32. USB-C on GPIO19/20 for flashing.
 - TAS5825M in mono PBTL mode -> 10 uH + 0.68 uF LC filter (SRP7050TA-100M inductors, C2041441) -> speaker terminal.
 - Monitoring: PVDD voltage on IO4, speaker DC-detect dividers on IO5 (blocks amp enable if 24 V is wired to the speaker terminal).
-- No microphone or action button on this revision. The review decision to add unfitted footprints (see below) is not present in `index.circuit.tsx`, so voice-satellite use needs a board revision. The BOOT button is the only user button.
+- No microphone or action button on this revision, by decision (review item 5, option C). Voice input is handled by a separate solution. The BOOT button is the only user button.
 - Board: 74 x 62 mm, 4 layers, 4 mm corner radius. Two non-plated M3 mounting holes with copper kept clear.
 - Main file `index.circuit.tsx`. Helpers: `lib/strokeText` (silkscreen text with a 0.16 mm stroke), `lib/systemDiagram` (System tab diagram). Real JLCPCB/EasyEDA parts are in `imports/`.
 
@@ -31,7 +31,7 @@ Rebuilt from the Kiro session "Smart speaker board: legends, schematic, 3D" (Nov
   - Speaker DC detect by divider.
   - PTC fuse.
   - Non-plated mounting holes.
-  - Mic and button footprints unfitted (agreed in review, but not in the design file as of the ESPHome work).
+  - No microphone or button (option C: leave them off).
 - **High-current copper** is drawn as solid pours because the autorouter treats trace widths as a suggestion. PVDD is an inner plane, switch nodes and SPK+ are top pours, SPK- is an inner pour. 9 thermal vias under the amp.
 - **Silkscreen:** all labels are stroke text, about 1 mm tall. Bottom labels are mirrored. Reference designators are shown for 16 larger parts only. Board name is "Jarvis Speaker v1.0".
 - **Unfitted parts (DNP) on purpose:** C_FF, R_SNB_N, C_SNB_N, C_SNB_P, R_SNB_P. Pads exist for later EMI or transient tuning.

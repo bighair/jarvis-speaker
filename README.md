@@ -14,7 +14,7 @@ The design is written in [tscircuit](https://tscircuit.com) (TypeScript and Reac
 - **Output:** a 10 uH + 0.68 uF LC filter per leg into a WAGO speaker terminal, for 4 to 8 ohm speakers. At 24 V the amp can deliver about 30 W into 8 ohm (an estimate from the datasheet, not a measurement).
 - **3.3 V rail:** an LMR51420 buck converter, powered from the 24 V rail or from USB 5 V through an OR-ing diode pair.
 - **Protection and monitoring:** a divider reads the supply voltage on IO4. Another divider on IO5 detects voltage wrongly applied to the speaker terminal, so firmware can refuse to enable the amp.
-- **Options on the board:** snubber and feed-forward parts are placed but unfitted, and can be added for EMI tuning. There is no microphone, so this revision can't act as a voice satellite. The BOOT button doubles as a user button in firmware.
+- **Options on the board:** snubber and feed-forward parts are placed but unfitted, and can be added for EMI tuning. There is no microphone by design, so voice input comes from a separate device. The BOOT button doubles as a user button in firmware.
 
 ## Repository layout
 
