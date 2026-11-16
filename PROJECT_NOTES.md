@@ -71,6 +71,7 @@ Rebuilt from the Kiro session "Smart speaker board: legends, schematic, 3D" (Nov
 - I2S sends full stereo and the amp mixes it down. The I2S speaker timeout is 2 s so the clock stops when idle and the amp outputs go Hi-Z.
 - The amp goes into deep sleep 2 s after playback stops, and is activated from the media player. Activation is blocked when voltage is found on the speaker terminals.
 - Speaker voltage check: the divider on IO5 reads (V+ + V-)/12. An active amp drives both legs to about half the supply, so the check only runs while the amp is asleep (outputs off). Above 6 V on the summed legs counts as a fault.
+- WiFi LED (GPIO21): flashes while searching for WiFi, solid when connected, slow pulse if not connected after 30 s (`wifi_search_timeout`). It replaces ESPHome's `status_led`, which stays off when healthy. It runs on PWM (ledc) and is hidden from Home Assistant.
 - Supply sense on IO4 reads the 100k/10k divider (x11). Alert above 26.4 V.
 - Things the old prototype config had that are gone: the mute GPIO and switch (the amp has no mute pin, and PDN handles power), `timeout: never` on the I2S speaker, the ESP32 WROVER board settings and chip revision options.
 - Not exposed: `modulation` (1SPW) is left at the default BD mode. The inductor sizing assumed BD mode at 384 kHz. Try 1SPW only after measuring amp temperature on a real board.

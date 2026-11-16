@@ -24,7 +24,8 @@ substitutions:
   pin_amp_fault: GPIO18        # TAS5825M FAULTZ, open drain, 10k pull-up on the board
   pin_pvdd_sense: GPIO4        # 100k/10k divider from the 24 V rail (x11)
   pin_spk_detect: GPIO5        # DC detect on both speaker legs (x12, see notes below)
-  pin_status_led: GPIO21       # blue LED, active high
+  pin_status_led: GPIO21       # blue WiFi LED, active high
+  wifi_search_timeout: 30s     # flashing turns into pulsing after this long without WiFi
   pin_button: GPIO0            # BOOT button, usable as a user button once running
 
   # Audio tuning
@@ -42,6 +43,14 @@ esphome:
   name: ${devicename}
   friendly_name: ${friendly_devicename}
   on_boot:
+    # WiFi LED: start flashing straight away. wifi on_connect turns it solid.
+    - priority: 600
+      then:
+        - light.turn_on:
+            id: wifi_led
+            brightness: 100%
+            effect: "Searching"
+        - script.execute: wifi_search_watch
     - priority: -100
       then:
         # The amp starts in play mode. With no I2S clock its outputs are Hi-Z.
@@ -87,6 +96,19 @@ wifi:
   ap:
     ssid: "${friendly_devicename} Fallback"
     password: !secret fallback_ap_password
+  # WiFi LED: solid when connected, flashing while searching again
+  on_connect:
+    - script.stop: wifi_search_watch
+    - light.turn_on:
+        id: wifi_led
+        brightness: 100%
+        effect: none
+  on_disconnect:
+    - light.turn_on:
+        id: wifi_led
+        brightness: 100%
+        effect: "Searching"
+    - script.execute: wifi_search_watch
 
 network:
   enable_high_performance: true
@@ -282,8 +304,50 @@ button:
 # ---------------------------------------------------------
 # SENSORS
 # ---------------------------------------------------------
-status_led:
-  pin: ${pin_status_led}
+# WiFi LED (blue, GPIO21): flashing while searching for the network, solid once
+# connected, slow pulse if the network hasn't been found after wifi_search_timeout
+# (the fallback hotspot is up then). Replaces ESPHome's status_led, which is off
+# when healthy.
+output:
+  - platform: ledc
+    id: wifi_led_output
+    pin: ${pin_status_led}
+
+light:
+  - platform: monochromatic
+    id: wifi_led
+    name: "WiFi LED"
+    output: wifi_led_output
+    internal: true
+    default_transition_length: 0s
+    effects:
+      - strobe:
+          name: "Searching"
+          colors:
+            - state: true
+              brightness: 100%
+              duration: 250ms
+            - state: false
+              duration: 250ms
+      - pulse:
+          name: "Not Found"
+          transition_length: 1s
+          update_interval: 1s
+
+script:
+  - id: wifi_search_watch
+    mode: restart
+    then:
+      - delay: ${wifi_search_timeout}
+      - if:
+          condition:
+            not:
+              wifi.connected:
+          then:
+            - light.turn_on:
+                id: wifi_led
+                brightness: 100%
+                effect: "Not Found"
 
 sensor:
   # Supply voltage after the reverse-polarity FET, through the 100k/10k divider.
