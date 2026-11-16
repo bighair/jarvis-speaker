@@ -23,6 +23,7 @@ The design is written in [tscircuit](https://tscircuit.com) (TypeScript and Reac
 | `index.circuit.tsx` | The board design and schematic (three sheets: Power, ESP32, Amplifier) |
 | `imports/` | Footprints and 3D models for the main parts, imported from JLCPCB/EasyEDA |
 | `lib/` | Silkscreen stroke text and the system block diagram |
+| `enclosure/` | 3D-printable case (CadQuery source, STL and STEP files) |
 | `esphome/` | ESPHome configuration for the board (Sendspin player, amp controls, fault and supply monitoring) |
 | `analog-simulations/` | SPICE simulations: PDN timing, hot-plug inrush and the output filter |
 | `colours/` | Board previews in each JLCPCB solder mask colour |

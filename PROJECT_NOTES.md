@@ -30,7 +30,7 @@ Rebuilt from the Kiro session "Smart speaker board: legends, schematic, 3D" (Nov
   - Reverse-polarity P-FET.
   - Speaker DC detect by divider.
   - PTC fuse.
-  - Non-plated mounting holes.
+  - Non-plated mounting holes (four M3 holes, 3.2 mm, at X +/-33, Y +/-27).
   - No microphone or button (option C: leave them off).
 - **High-current copper** is drawn as solid pours because the autorouter treats trace widths as a suggestion. PVDD is an inner plane, switch nodes and SPK+ are top pours, SPK- is an inner pour. 9 thermal vias under the amp.
 - **Silkscreen:** all labels are stroke text, about 1 mm tall. Bottom labels are mirrored. Reference designators are shown for 16 larger parts only. Board name is "Jarvis Speaker v1.0".
@@ -63,6 +63,14 @@ Rebuilt from the Kiro session "Smart speaker board: legends, schematic, 3D" (Nov
 - The KiCad export still carries the old part numbers in its fields. Re-export if you want them updated.
 - 14 cosmetic silkscreen overlaps remain in KiCad DRC (between stock outlines).
 - Five long track segments appear after the last re-route (the T37 reply was cut off, so check this one in the 3D and PCB views).
+
+## Enclosure (`enclosure/`)
+- First design, not printed yet. CadQuery source `enclosure/enclosure.py`, STL and STEP files, previews and a README with print settings.
+- Two parts, tray and lid, 78.7 x 66.7 x 21.7 mm plus optional mounting ears. FDM (PETG/ASA) on the Bambu X1C. The resin printer is not suited to the screw posts.
+- Board clearance 0.35 mm per side, walls 2 mm, roof 2.4 mm. Roof inside height 10.9 mm above the board top because the bulk capacitors are 10.05 mm tall. The WAGO push buttons stand about 2 mm above the roof.
+- Cut-outs: wire window per WAGO terminal in the front wall, roof windows over the four push buttons, USB-C window in the left wall, LED light blocks, RST/BOOT pin holes, three vent slots over the amp.
+- WAGO pins stick out 3.6 mm under the board, so the board sits 4.4 mm above the tray plate. The fit check (conservative bounding boxes) reports no clashes.
+- Open: mounting method to the speaker (ears are placeholders), a lower stepped roof (needs supports), strain relief, real WAGO wire-entry positions (the STEP model has a flat front face, so the window is one wide opening).
 
 ## Firmware (`esphome/jarvis-speaker.yaml`)
 - Written for this board, not adapted from the prototype's PCM5122 setup. Needs ESPHome 2026.11 or newer. Validated with `esphome config` and a full compile on 2026.11.0b3 (about 1.4 MB firmware). It has not run on hardware.
