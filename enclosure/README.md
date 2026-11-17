@@ -20,7 +20,7 @@ Two-part case for the 74 x 62 mm board. Parametric CadQuery source: `enclosure.p
 - **LEDs:** a bored block under the lid over each LED.
 - **Vents:** three slots over the amplifier.
 - **Labels, raised 0.5 mm on the tray walls:** SPEAKER and POWER IN above the wire windows, + and - signs below each window (left pole +, right pole -), and USB above the USB-C window.
-- **Labels, engraved 0.4 mm in the lid top:** + and - above each WAGO push-button window, and PWR and WIFI beside the two LED holes. The LED text is about 2 mm tall with strokes near 0.4 mm, so it is at the limit of a 0.4 mm nozzle. If it prints badly, raise `LED_LABEL_SIZE` and move the two lines further apart, or drop them.
+- **Labels, engraved 0.4 mm in the lid top:** + and - above each WAGO push-button window, a lightning bolt (power) and a WiFi symbol (dot and two arcs) to the right of the two LED holes, in the same top-to-bottom order as the LEDs (power above WiFi). The bolt is 1.6 x 2.4 mm. Scale it with `BOLT_SCALE` if it prints poorly.
 - **Pillars under the base:** two small pillars sit under the centre of each WAGO terminal (not four). They hold the board up so pressing a WAGO button doesn't flex it.
 
 ## Print notes

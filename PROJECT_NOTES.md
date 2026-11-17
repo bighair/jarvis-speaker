@@ -67,7 +67,7 @@ Rebuilt from the Kiro session "Smart speaker board: legends, schematic, 3D" (Nov
 ## Enclosure (`enclosure/`)
 - Second design, clip-together, printed once in its first (screw) form. CadQuery source `enclosure/enclosure.py`, STL and STEP files, previews and a README with print settings. FDM (PETG) on the Bambu X1C. The resin printer is not suited to the snap arms and posts.
 - Tray (floor, walls, board posts with locating pins, rounded mounting ears) stays on the speaker. The lid is a flat plate with six in-plane spring arms that snap into wall windows. Size 78.7 x 66.7 x 23.9 mm plus ears.
-- RST and BOOT are flexible tongues in the lid with plungers, free end radius 2.0 mm. Labels: raised SPEAKER, POWER IN, +/- and USB on the tray walls, engraved +/- by the WAGO buttons and PWR/WIFI by the LEDs on the lid. LED light blocks, vent slots over the amp, USB-C window, wire window per WAGO terminal, roof windows over the WAGO push buttons.
+- RST and BOOT are flexible tongues in the lid with plungers, free end radius 2.0 mm. Labels: raised SPEAKER, POWER IN, +/- and USB on the tray walls, engraved +/- by the WAGO buttons and a lightning bolt (power) and WiFi symbol by the LEDs on the lid. LED light blocks, vent slots over the amp, USB-C window, wire window per WAGO terminal, roof windows over the WAGO push buttons.
 - Two pillars under the WAGO terminals (one each) support the board. Edges filleted 1.2 mm at the bottom and 1.0 mm at the top.
 - `stl/board_dummy.stl` is a printable fit-check model of the board: PCB slab, parts as boxes, real WAGO terminals, no underside pins.
 - Fit check (conservative bounding boxes): clear. Not printed in this form yet, so the snap strength, tongue stiffness and clearances are untested.

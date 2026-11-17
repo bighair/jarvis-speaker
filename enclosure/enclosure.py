@@ -84,9 +84,14 @@ LABEL_RAISE = 0.5       # raised text on the tray walls
 LABEL_ENGRAVE = 0.4     # engraved text on the lid top
 SIGN_LEN, SIGN_T = 3.4, 0.9    # length and stroke of the + and - signs on the front wall
 LID_SIGN_LEN, LID_SIGN_T = 3.0, 0.9
-LED_LABELS = [("PWR", -16.0), ("WIFI", -18.5)]   # text beside each LED bore, left aligned at LED_LABEL_X
-LED_LABEL_X = -30.0
-LED_LABEL_SIZE = 2.75   # font size, about 2 mm cap height
+# Engraved icons beside the LEDs: a lightning bolt for power (upper LED) and the WiFi symbol
+# for WiFi (lower LED). The bolt sits just below the BOOT tongue slot, the WiFi symbol below it.
+BOLT_ORIGIN = (-30.5, -17.4)    # lower-left corner of the bolt
+BOLT_SCALE = 1.0                # bolt is 1.6 wide x 2.4 tall at 1.0
+BOLT_PTS = [(0.9, 2.4), (0.1, 1.15), (0.7, 1.15), (0.5, 0.0), (1.5, 1.45), (0.9, 1.45), (1.3, 2.4)]
+WIFI_DOT = (-28.55, -21.55)     # centre of the dot
+WIFI_DOT_R = 0.45
+WIFI_RINGS = [(1.15, 1.70), (2.20, 2.75)]   # inner and outer radius of each arc
 
 VENT_SLOTS = [(4.0, -6.0), (6.0, -6.0), (8.0, -6.0)]  # over the amplifier
 VENT_W, VENT_L = 1.2, 8.0
@@ -303,9 +308,20 @@ def build_lid():
             if kind == "+":
                 bar = bar.union(box(bx - LID_SIGN_T / 2, -20.2 - LID_SIGN_LEN / 2, z_e, bx + LID_SIGN_T / 2, -20.2 + LID_SIGN_LEN / 2, Z_TOP + 1))
             lid = lid.cut(bar)
-    for txt, ty in LED_LABELS:
-        pl = cq.Plane(origin=(LED_LABEL_X, ty, z_e), xDir=(1, 0, 0), normal=(0, 0, 1))
-        lid = lid.cut(cq.Workplane(pl).text(txt, LED_LABEL_SIZE, LABEL_ENGRAVE + 1, kind="bold", halign="left", valign="center"))
+    # power icon (lightning bolt) and WiFi icon (dot and two arcs)
+    bx0, by0 = BOLT_ORIGIN
+    bolt = (cq.Workplane("XY").workplane(offset=z_e)
+            .polyline([(bx0 + px * BOLT_SCALE, by0 + py * BOLT_SCALE) for px, py in BOLT_PTS]).close()
+            .extrude(LABEL_ENGRAVE + 1))
+    lid = lid.cut(bolt)
+    wx, wy = WIFI_DOT
+    wifi = cyl(wx, wy, 2 * WIFI_DOT_R, z_e, Z_TOP + 1)
+    wedge = (cq.Workplane("XY").workplane(offset=z_e - 0.1)
+             .polyline([(wx, wy), (wx - 5, wy + 5), (wx + 5, wy + 5)]).close().extrude(LABEL_ENGRAVE + 1.2))
+    for r_in, r_out in WIFI_RINGS:
+        ring = cyl(wx, wy, 2 * r_out, z_e, Z_TOP + 1).cut(cyl(wx, wy, 2 * r_in, z_e - 1, Z_TOP + 2))
+        wifi = wifi.union(ring.intersect(wedge))
+    lid = lid.cut(wifi)
 
     # spring arms with barbs
     for side, pos in SNAPS:
