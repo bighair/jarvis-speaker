@@ -39,8 +39,10 @@ ROOF_T = 2.4
 BEZEL = 2.2           # wall rises this far above the roof plate
 
 FILLET_BOTTOM = 1.2   # rounding of the bottom outer edge
-FILLET_TOP = 1.0      # rounding of the top outer edge of the walls
-LEAD_IN = 1.0         # 45 degree chamfer on the inside top edge of the walls
+FILLET_TOP = 0.9      # rounding of the top outer edge of the walls
+LEAD_IN = 0.4         # 45 degree chamfer on the inside top edge of the walls (wall is 2.0, so
+                      # FILLET_TOP + LEAD_IN must stay well under 2.0 or the rim becomes a knife edge)
+LID_CHAMFER = 0.5     # chamfer on the visible top edge of the lid plate
 
 POST_D = 7.6          # tray posts
 PIN_D = 3.0           # locating pins through the board holes
@@ -215,7 +217,7 @@ def build_tray():
 
 # ---------------------------------------------------------------------- lid
 def build_lid():
-    lid = rrect(PW, PH, PR, Z_ROOF_IN, Z_TOP)
+    lid = rrect(PW, PH, PR, Z_ROOF_IN, Z_TOP).faces(">Z").edges().chamfer(LID_CHAMFER)
 
     # posts that press the board onto the tray posts, with a bore for the locating pins
     for x, y in HOLES:
