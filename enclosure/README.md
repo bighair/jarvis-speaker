@@ -15,7 +15,7 @@ Two-part case for the 74 x 62 mm board. Parametric CadQuery source: `enclosure.p
 
 ## How it works
 - **Tray:** floor, four walls and four posts. A pin on each post goes through a board mounting hole and locates the board. The tray stays on the speaker, with the ears screwed to the speaker back. Outer edges are rounded (1.2 mm at the bottom, 1.0 mm at the top) and the ears have 3.5 mm corner radii.
-- **Lid:** a flat plate that drops into the tray and sits 2.2 mm below the rim. Six spring arms are cut into its edge. Each arm has a barb that snaps into a window in the tray wall. The four posts under the plate press the board onto the tray posts.
+- **Lid:** a flat plate that drops into the tray and sits 2.2 mm below the rim. Six spring arms (12 mm long) are cut into its edge. The one on the front edge is mirrored so its window sits between the SPEAKER and POWER IN text. Each arm has a barb that snaps into a window in the tray wall. The four posts under the plate press the board onto the tray posts.
 - **To remove the lid:** pull up firmly, or push the barbs in through the wall windows with a small screwdriver.
 - **RST and BOOT:** each is a thin tongue (1.0 mm) cut into the lid, with a plunger underneath that presses the switch when you push the tongue. The free end has a 2.0 mm corner radius (`TONGUE_R`; 2.75 would be a full round). Plunger to switch gap is 0.4 mm.
 - **WAGO terminals:** each has a wire window in the front wall and a roof window over each push button. The buttons end flush with the rim.
@@ -23,7 +23,8 @@ Two-part case for the 74 x 62 mm board. Parametric CadQuery source: `enclosure.p
 - **LEDs:** a bored block under the lid over each LED.
 - **Vents:** three slots over the amplifier.
 - **Labels, raised 0.5 mm on the tray walls:** SPEAKER and POWER IN above the wire windows, + and - signs below each window (left pole +, right pole -), and USB above the USB-C window.
-- **Labels, engraved 0.4 mm in the lid top:** RST and BOOT names with an arrow pointing at each tongue (beside the tongue root); + and - above each WAGO push-button window, a lightning bolt (power) and a WiFi symbol (dot and two arcs) to the right of the two LED holes, in the same top-to-bottom order as the LEDs (power above WiFi). The bolt is 1.6 x 2.4 mm. Scale it with `BOLT_SCALE` if it prints poorly.
+- **Labels, engraved 0.4 mm in the lid top:** RST and BOOT names with an arrow pointing at each tongue (beside the tongue root), and + and - above each WAGO push-button window.
+- **Icons, raised 0.5 mm on the left wall:** a lightning bolt (power) and a WiFi symbol, each level with its LED (same Y as the LED hole, power at Y -16, WiFi at Y -18.5). They are stacked in height because the LEDs are only 2.5 mm apart: power above, WiFi below. Move them with `WALL_ICON_POWER`, `WALL_ICON_WIFI` and scale with `BOLT_SCALE` and `WIFI_RINGS`.
 - **Pillars under the base:** two small pillars sit under the centre of each WAGO terminal (not four). They hold the board up so pressing a WAGO button doesn't flex it.
 
 ## Print notes

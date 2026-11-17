@@ -84,14 +84,15 @@ LABEL_RAISE = 0.5       # raised text on the tray walls
 LABEL_ENGRAVE = 0.4     # engraved text on the lid top
 SIGN_LEN, SIGN_T = 3.4, 0.9    # length and stroke of the + and - signs on the front wall
 LID_SIGN_LEN, LID_SIGN_T = 3.0, 0.9
-# Engraved icons beside the LEDs: a lightning bolt for power (upper LED) and the WiFi symbol
-# for WiFi (lower LED). The bolt sits just below the BOOT tongue slot, the WiFi symbol below it.
-BOLT_ORIGIN = (-30.5, -17.4)    # lower-left corner of the bolt
-BOLT_SCALE = 1.0                # bolt is 1.6 wide x 2.4 tall at 1.0
+# Raised icons on the left wall, one per LED, in line with the LED (same Y) and stacked in height:
+# power (lightning bolt) above, WiFi below. Y is the LED's board Y, Z is the icon centre.
+WALL_ICON_POWER = (-16.0, 16.5)
+WALL_ICON_WIFI = (-18.5, 10.8)
 BOLT_PTS = [(0.9, 2.4), (0.1, 1.15), (0.7, 1.15), (0.5, 0.0), (1.5, 1.45), (0.9, 1.45), (1.3, 2.4)]
-WIFI_DOT = (-28.55, -21.55)     # centre of the dot
-WIFI_DOT_R = 0.45
-WIFI_RINGS = [(1.15, 1.70), (2.20, 2.75)]   # inner and outer radius of each arc
+BOLT_SCALE = 1.9                # bolt is 1.6 x 2.4 at 1.0
+WIFI_DOT_R = 0.55
+WIFI_DOT_DY = -1.3              # dot below the icon centre
+WIFI_RINGS = [(1.0, 1.7), (2.3, 3.0)]   # inner and outer radius of each arc
 
 SWITCH_LABELS = [("RST", -4.0), ("BOOT", -11.0)]   # engraved beside the root of each tongue
 SWITCH_LABEL_X = -16.6      # text start (left aligned). A small arrow points at the tongue.
@@ -101,9 +102,11 @@ VENT_SLOTS = [(4.0, -6.0), (6.0, -6.0), (8.0, -6.0)]  # over the amplifier
 VENT_W, VENT_L = 1.2, 8.0
 
 # Snap arms: (side, position along that side). Windows in the walls match.
-SNAPS = [("top", -15), ("top", 15), ("right", 12), ("right", -16), ("bottom", -3), ("left", 18)]
+# (side, position along the side, mirrored). Mirrored puts the barb at the other end of the arm.
+SNAPS = [("top", -15, False), ("top", 15, False), ("right", 12, False), ("right", -16, False),
+         ("bottom", -6.45, True), ("left", 18, False)]
 PLATE_GAP = 0.15      # lid plate edge to the wall
-SNAP_L = 14.0         # spring arm length
+SNAP_L = 12.0         # spring arm length
 SNAP_AW = 2.0         # spring arm width (in the plate plane)
 SNAP_SW = 1.4         # slot beside the arm
 BARB = 0.9            # barb height beyond the plate edge
@@ -166,8 +169,10 @@ def snap_frame(side, pos):
             "right": (-90, (PW / 2, pos)), "left": (90, (-PW / 2, pos))}[side]
 
 
-def to_world(shape, side, pos):
+def to_world(shape, side, pos, mirror=False):
     ang, (cx, cy) = snap_frame(side, pos)
+    if mirror:
+        shape = shape.mirror("YZ")
     return shape.rotate((0, 0, 0), (0, 0, 1), ang).translate((cx, cy, 0))
 
 
@@ -208,6 +213,25 @@ def lead_in_cutter():
         return None
 
 
+def wall_icons():
+    """Lightning bolt and WiFi symbol on the left wall, each level with its LED."""
+    h = LABEL_RAISE + 0.2
+    def plane(y, z):
+        return cq.Plane(origin=(-OUT_W / 2 + 0.2, y, z), xDir=(0, -1, 0), normal=(-1, 0, 0))
+    y, z = WALL_ICON_POWER
+    bolt = (cq.Workplane(plane(y, z))
+            .polyline([((px - 0.8) * BOLT_SCALE, (py - 1.2) * BOLT_SCALE) for px, py in BOLT_PTS]).close().extrude(h))
+    y, z = WALL_ICON_WIFI
+    pl = plane(y, z)
+    wifi = cq.Workplane(pl).center(0, WIFI_DOT_DY).circle(WIFI_DOT_R).extrude(h)
+    wedge = (cq.Workplane(pl).polyline([(0, WIFI_DOT_DY), (-9, WIFI_DOT_DY + 9), (9, WIFI_DOT_DY + 9)])
+             .close().extrude(h))
+    for r_in, r_out in WIFI_RINGS:
+        ring = cq.Workplane(pl).center(0, WIFI_DOT_DY).circle(r_out).circle(r_in).extrude(h)
+        wifi = wifi.union(ring.intersect(wedge))
+    return bolt.union(wifi)
+
+
 def tray_labels():
     """Raised text and signs on the outside of the front and left walls, starting flush with the wall face."""
     y_wall = -OUT_H / 2
@@ -226,7 +250,8 @@ def tray_labels():
     pl = cq.Plane(origin=(-OUT_W / 2 + 0.2, USB_Y, 16.0), xDir=(0, -1, 0), normal=(-1, 0, 0))
     usb = cq.Workplane(pl).text("USB", 4.5, LABEL_RAISE + 0.2, kind="bold", halign="center", valign="center")
     usb = usb.intersect(box(-60, -60, 0, -OUT_W / 2, 60, 40))
-    return front.union(usb)
+    icons = wall_icons().intersect(box(-60, -60, 0, -OUT_W / 2, 60, 40))
+    return front.union(usb).union(icons)
 
 
 def build_tray(labels=True):
@@ -264,8 +289,8 @@ def build_tray(labels=True):
     tray = tray.cut(box(-(OUT_W / 2) - 1, USB_Y - USB_WIN_W / 2, Z_BOARD_TOP + USB_Z - USB_WIN_H / 2,
                         -(IN_W / 2) + 0.5, USB_Y + USB_WIN_W / 2, Z_BOARD_TOP + USB_Z + USB_WIN_H / 2))
     # snap windows
-    for side, pos in SNAPS:
-        tray = tray.cut(to_world(snap_local_window(), side, pos))
+    for side, pos, mirror in SNAPS:
+        tray = tray.cut(to_world(snap_local_window(), side, pos, mirror))
 
     if labels:
         tray = tray.union(tray_labels())
@@ -284,19 +309,6 @@ def lid_engraving():
             if kind == "+":
                 bar = bar.union(box(bx - LID_SIGN_T / 2, -20.2 - LID_SIGN_LEN / 2, z_e, bx + LID_SIGN_T / 2, -20.2 + LID_SIGN_LEN / 2, Z_TOP + 1))
             shapes.append(bar)
-    # power icon (lightning bolt) and WiFi icon (dot and two arcs)
-    bx0, by0 = BOLT_ORIGIN
-    shapes.append(cq.Workplane("XY").workplane(offset=z_e)
-                  .polyline([(bx0 + px * BOLT_SCALE, by0 + py * BOLT_SCALE) for px, py in BOLT_PTS]).close()
-                  .extrude(LABEL_ENGRAVE + 1))
-    wx, wy = WIFI_DOT
-    wifi = cyl(wx, wy, 2 * WIFI_DOT_R, z_e, Z_TOP + 1)
-    wedge = (cq.Workplane("XY").workplane(offset=z_e - 0.1)
-             .polyline([(wx, wy), (wx - 5, wy + 5), (wx + 5, wy + 5)]).close().extrude(LABEL_ENGRAVE + 1.2))
-    for r_in, r_out in WIFI_RINGS:
-        ring = cyl(wx, wy, 2 * r_out, z_e, Z_TOP + 1).cut(cyl(wx, wy, 2 * r_in, z_e - 1, Z_TOP + 2))
-        wifi = wifi.union(ring.intersect(wedge))
-    shapes.append(wifi)
     # RST and BOOT names, with an arrow pointing at the tongue
     for txt, ty in SWITCH_LABELS:
         pl = cq.Plane(origin=(SWITCH_LABEL_X, ty, z_e), xDir=(1, 0, 0), normal=(0, 0, 1))
@@ -363,9 +375,9 @@ def build_lid():
     lid = lid.cut(lid_engraving())
 
     # spring arms with barbs
-    for side, pos in SNAPS:
-        lid = lid.cut(to_world(snap_local_slot(), side, pos))
-        lid = lid.union(to_world(snap_local_barb(), side, pos))
+    for side, pos, mirror in SNAPS:
+        lid = lid.cut(to_world(snap_local_slot(), side, pos, mirror))
+        lid = lid.union(to_world(snap_local_barb(), side, pos, mirror))
     return lid
 
 
