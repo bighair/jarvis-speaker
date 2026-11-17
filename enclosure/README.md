@@ -1,33 +1,36 @@
-# Enclosure (first design)
+# Enclosure (second design, clip-together)
 
-Two-part case for the 74 x 62 mm board. Parametric CadQuery source: `enclosure.py`. Run `pip install cadquery`, then `python enclosure.py` to rebuild `stl/` and `step/` and run the fit check.
+Two-part case for the 74 x 62 mm board. Parametric CadQuery source: `enclosure.py`. Run `pip install cadquery`, then `python enclosure.py` to rebuild `stl/` and `step/` and run the fit check. Size: 78.7 x 66.7 x 23.9 mm, plus a 10 mm mounting ear on each side of the tray.
 
 | Part | File to print | Orientation | Supports |
 |---|---|---|---|
-| Tray | `stl/tray.stl` | plate down | none |
+| Tray | `stl/tray.stl` | floor down | none |
 | Lid | `stl/lid_print.stl` | roof down (already flipped) | none |
+| Board fit model | `stl/board_dummy.stl` | bottom down | none |
 
 `stl/lid_assembled.stl` and `step/` have the parts in assembled orientation.
 
-Outside size is 78.7 x 66.7 x 21.7 mm, plus a 10 mm mounting ear on each side of the tray (set `EARS = False` to remove them).
-
-## What it does
-- The board sits on four tray posts. Four M3 flat-head screws go through the lid, the board holes and into the tray posts, which clamps the board. Use M3 x 12 mm. The tray holes are 2.6 mm for the screw to cut its own thread. For heat-set inserts set `PILOT_D = 4.0`.
-- Two pillars under the WAGO terminals stop the board flexing when you press the release buttons.
-- **WAGO terminals:** each has a 12.6 mm wide window in the front wall for the wires, and the roof has a window around each push button. The buttons stand about 2 mm proud of the roof.
-- **USB-C:** a 13 x 7 mm window in the left wall, big enough for a plug with an overmould.
-- **LEDs:** a bored block in the roof over each LED, so the light stays in a small hole.
-- **RST and BOOT:** 2.4 mm pin holes with guide tubes, for a paperclip.
-- **Vents:** three slots in the roof above the amplifier.
-
-## Fit check
-`enclosure.py` tests every component's bounding box (`keepout.json`, taken from the board model) and the WAGO terminals against both parts. It reports "clear" at the moment. The boxes are conservative, and a real print may still need tuning.
+## How it works
+- **Tray:** floor, four walls and four posts. A pin on each post goes through a board mounting hole and locates the board. The tray stays on the speaker, with the ears screwed to the speaker back. Outer edges are rounded (1.2 mm at the bottom, 1.0 mm at the top) and the ears have 3.5 mm corner radii.
+- **Lid:** a flat plate that drops into the tray and sits 2.2 mm below the rim. Six spring arms are cut into its edge. Each arm has a barb that snaps into a window in the tray wall. The four posts under the plate press the board onto the tray posts.
+- **To remove the lid:** pull up firmly, or push the barbs in through the wall windows with a small screwdriver.
+- **RST and BOOT:** each is a thin tongue (1.0 mm) cut into the lid, with a plunger underneath that presses the switch when you push the tongue. Plunger to switch gap is 0.4 mm.
+- **WAGO terminals:** each has a wire window in the front wall and a roof window over each push button. The buttons end flush with the rim.
+- **USB-C:** a 13 x 7 mm window in the left wall.
+- **LEDs:** a bored block under the lid over each LED.
+- **Vents:** three slots over the amplifier.
+- **Pillars under the base:** two small pillars sit under the centre of each WAGO terminal (not four). They hold the board up so pressing a WAGO button doesn't flex it.
 
 ## Print notes
-- Material: PETG or ASA on the X1C, 0.2 mm layers, 3 walls, 20 % infill. Resin on the Saturn 16K is too brittle for the screw posts.
-- Clearance between the board edge and the wall is `CLEAR = 0.35` mm. If the board is tight in the print, raise it to 0.5.
-- The tray is a flat plate and the lid sits on top of it. There is no lip, so the four screws do the aligning.
+- PETG on the X1C, 0.2 mm layers, 4 walls. PLA is too brittle for the snap arms.
+- The spring arms and tongues lie in the plate plane, so they flex along the layer lines, which is the strong direction.
+- Clearances: board to wall 0.35 mm (`CLEAR`), lid plate to wall 0.15 mm (`PLATE_GAP`). If the lid is tight, raise `PLATE_GAP`. If it is loose or rattles, lower `SNAP_WIN_TOP` for a firmer hold.
+- Print `board_dummy.stl` first to check the board fits the tray: PCB slab plus the parts as boxes (WAGO terminals use the real STEP model). The pins under the board are left out. If it fits, the real board does.
+
+## Fit check
+`enclosure.py` tests every component's bounding box (`keepout.json`, taken from the board model) and the WAGO terminals against both parts, and checks tray against lid. It reports "clear".
 
 ## Not done yet
-- Stepped roof. The roof is flat at the height of the bulk capacitors (10 mm). A stepped roof would be about 7 mm lower over most of the board but needs supports when printing.
-- Cable strain relief, a gasket or a wall-mount design for the speaker (the ears are placeholders).
+- Stepped roof (about 7 mm lower over most of the board, needs supports).
+- Strain relief for the wires, a wall-mount design for the speaker beyond the two ears.
+- Text on the lid (labels for RST, BOOT and the LEDs).

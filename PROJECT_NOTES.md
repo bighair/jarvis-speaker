@@ -65,12 +65,13 @@ Rebuilt from the Kiro session "Smart speaker board: legends, schematic, 3D" (Nov
 - Five long track segments appear after the last re-route (the T37 reply was cut off, so check this one in the 3D and PCB views).
 
 ## Enclosure (`enclosure/`)
-- First design, not printed yet. CadQuery source `enclosure/enclosure.py`, STL and STEP files, previews and a README with print settings.
-- Two parts, tray and lid, 78.7 x 66.7 x 21.7 mm plus optional mounting ears. FDM (PETG/ASA) on the Bambu X1C. The resin printer is not suited to the screw posts.
-- Board clearance 0.35 mm per side, walls 2 mm, roof 2.4 mm. Roof inside height 10.9 mm above the board top because the bulk capacitors are 10.05 mm tall. The WAGO push buttons stand about 2 mm above the roof.
-- Cut-outs: wire window per WAGO terminal in the front wall, roof windows over the four push buttons, USB-C window in the left wall, LED light blocks, RST/BOOT pin holes, three vent slots over the amp.
-- WAGO pins stick out 3.6 mm under the board, so the board sits 4.4 mm above the tray plate. The fit check (conservative bounding boxes) reports no clashes.
-- Open: mounting method to the speaker (ears are placeholders), a lower stepped roof (needs supports), strain relief, real WAGO wire-entry positions (the STEP model has a flat front face, so the window is one wide opening).
+- Second design, clip-together, printed once in its first (screw) form. CadQuery source `enclosure/enclosure.py`, STL and STEP files, previews and a README with print settings. FDM (PETG) on the Bambu X1C. The resin printer is not suited to the snap arms and posts.
+- Tray (floor, walls, board posts with locating pins, rounded mounting ears) stays on the speaker. The lid is a flat plate with six in-plane spring arms that snap into wall windows. Size 78.7 x 66.7 x 23.9 mm plus ears.
+- RST and BOOT are flexible tongues in the lid with plungers. LED light blocks, vent slots over the amp, USB-C window, wire window per WAGO terminal, roof windows over the WAGO push buttons.
+- Two pillars under the WAGO terminals (one each) support the board. Edges filleted 1.2 mm at the bottom and 1.0 mm at the top.
+- `stl/board_dummy.stl` is a printable fit-check model of the board: PCB slab, parts as boxes, real WAGO terminals, no underside pins.
+- Fit check (conservative bounding boxes): clear. Not printed in this form yet, so the snap strength, tongue stiffness and clearances are untested.
+- Open: lower stepped roof (needs supports), strain relief, lid labels, mounting design beyond the ears.
 
 ## Firmware (`esphome/jarvis-speaker.yaml`)
 - Written for this board, not adapted from the prototype's PCM5122 setup. Needs ESPHome 2026.11 or newer. Validated with `esphome config` and a full compile on 2026.11.0b3 (about 1.4 MB firmware). It has not run on hardware.

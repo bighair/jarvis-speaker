@@ -1,26 +1,29 @@
-"""Parametric 3D-printable enclosure for the Jarvis Speaker board (first design).
+"""Parametric 3D-printable enclosure for the Jarvis Speaker board (second design).
 
-Two parts:
-  tray  flat base plate with four board posts, support pillars under the WAGO
-        terminals and optional mounting ears. Prints plate-down, no supports.
-  lid   roof, four walls and screw posts. Prints roof-down, no supports.
+Two parts that clip together, no screws:
+  tray  floor, four walls, board posts with locating pins, mounting ears.
+        Prints floor-down, no supports. Stays on the speaker.
+  lid   a flat roof plate that drops into the tray and snaps in. Six in-plane
+        spring arms with barbs hook into windows in the tray walls. The RST and
+        BOOT buttons are flexible tongues in the plate with a plunger underneath.
+        Prints roof-down, no supports.
 
 Board coordinates (mm): origin at the board centre, +X right, +Y up when the
 board is viewed from the component side, the same as index.circuit.tsx.
-Enclosure Z runs from the underside of the tray (0) up to the roof top.
+Enclosure Z runs from the underside of the tray (0) up.
 
-Run:  python enclosure.py            builds ./stl and ./step, runs the fit check
-      python enclosure.py --no-check skips the fit check
+Run:  python enclosure.py             builds ./stl and ./step, runs the fit check
+      python enclosure.py --no-check  skips the fit check
 Needs:  pip install cadquery
 """
 import json
-import math
 import os
 import sys
 
 import cadquery as cq
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
 
 # ----------------------------------------------------------------- parameters
 BOARD_W, BOARD_H, BOARD_R, BOARD_T = 74.0, 62.0, 4.0, 1.6
@@ -29,17 +32,22 @@ HOLE_D = 3.2
 
 CLEAR = 0.35          # gap between the board edge and the inside of the wall
 WALL = 2.0
-FLOOR = 2.4           # tray plate thickness
-STANDOFF = 4.4        # board underside to tray plate (WAGO pins stick out 3.6 mm)
+FLOOR = 2.4           # tray floor thickness
+STANDOFF = 4.4        # board underside to tray floor (WAGO pins stick out 3.6 mm)
 ROOF_GAP = 10.9       # board top to roof underside (bulk caps are 10.05 mm tall)
 ROOF_T = 2.4
+BEZEL = 2.2           # wall rises this far above the roof plate
 
-POST_D = 7.6          # tray posts around the mounting holes
-LID_POST_D = 5.6      # lid posts. R_QG sits 3.2 mm from the bottom-right hole, so these stay slim
-PILOT_D = 2.6         # tray post hole for an M3 screw (use 4.0 for heat-set inserts)
-PILOT_DEPTH = 5.5
-SCREW_HOLE_D = 3.4    # clearance hole in the lid posts
-CSK_D = 6.2           # countersink diameter for M3 flat-head screws
+FILLET_BOTTOM = 1.2   # rounding of the bottom outer edge
+FILLET_TOP = 1.0      # rounding of the top outer edge of the walls
+LEAD_IN = 1.0         # 45 degree chamfer on the inside top edge of the walls
+
+POST_D = 7.6          # tray posts
+PIN_D = 3.0           # locating pins through the board holes
+PIN_ABOVE = 0.5       # pin height above the board top
+LID_POST_D = 5.6      # lid posts. R_QG sits 3.2 mm from the bottom-right hole.
+LID_POST_GAP = 0.1    # lid post to board top
+LID_POST_BORE_D, LID_POST_BORE_H = 3.6, 1.2
 
 # WAGO 235-402 terminals (pole centres, front face flush with the board edge)
 WAGO_Y_CENTRE = -23.9
@@ -48,23 +56,43 @@ WAGO_BUTTON_Y = -25.0          # button centre along Y
 WAGO_BUTTON_WIN = (5.3, 5.0)   # roof window around each push button (X, Y)
 WAGO_WIRE_WIN_W = 12.6         # wire window in the front wall, per terminal
 WAGO_WIRE_WIN_H = 9.8          # above the board top surface
-WAGO_PILLAR_D = 2.6
+WAGO_PILLAR_D = 2.6            # pillar under each terminal, stops the board flexing
 
 # USB-C receptacle on the left edge (centre Y, height centre above the board top)
 USB_Y, USB_Z = 7.0, 1.2
 USB_WIN_W, USB_WIN_H = 13.0, 7.0   # room for a plug overmould
 
-# Small holes in the roof
+# LEDs and RST/BOOT buttons
 LEDS = [(-33.0, -16.0), (-33.0, -18.5)]        # LED_PWR, LED_WIFI (0603)
 LED_BLOCK = (-35.0, -20.1, -31.0, -14.4)        # light block X0,Y0,X1,Y1
 LED_BORE_D = 1.8
-BUTTON_PINHOLES = [(-30.0, -4.0), (-30.0, -11.0)]   # RST, BOOT
-PINHOLE_BORE_D, PINHOLE_TUBE_D = 2.4, 5.0
+SWITCHES = [(-30.0, -4.0), (-30.0, -11.0)]      # RST, BOOT tact switch centres
+SWITCH_TOP = 1.75                               # switch height above the board top
+TONGUE_W = 5.5                                  # flexible button tongue width
+TONGUE_FREE = 3.5                               # tongue past the plunger centre
+TONGUE_REACH = 10.0                             # plunger to the root of the tongue
+TONGUE_T = 1.0                                  # thin, flexing part
+TONGUE_SLOT = 0.8
+PLUNGER_D = 3.2
+PLUNGER_GAP = 0.4                               # plunger to switch at rest
+
 VENT_SLOTS = [(4.0, -6.0), (6.0, -6.0), (8.0, -6.0)]  # over the amplifier
 VENT_W, VENT_L = 1.2, 8.0
 
+# Snap arms: (side, position along that side). Windows in the walls match.
+SNAPS = [("top", -15), ("top", 15), ("right", 12), ("right", -16), ("bottom", -3), ("left", 18)]
+PLATE_GAP = 0.15      # lid plate edge to the wall
+SNAP_L = 14.0         # spring arm length
+SNAP_AW = 2.0         # spring arm width (in the plate plane)
+SNAP_SW = 1.4         # slot beside the arm
+BARB = 0.9            # barb height beyond the plate edge
+BARB_LEN = 5.0
+SNAP_WIN_LEN = 8.5
+SNAP_WIN_TOP = 2.2    # window top above the plate underside. Lower = firmer hold.
+
 EARS = True
 EAR_LEN, EAR_W, EAR_HOLE_D, EAR_Y = 10.0, 12.0, 4.4, 0.0
+EAR_R = 3.5           # corner radius of the ear (not a full round nose)
 
 # ------------------------------------------------------------------ derived
 OUT_W = BOARD_W + 2 * (CLEAR + WALL)
@@ -73,11 +101,13 @@ OUT_R = BOARD_R + CLEAR + WALL
 IN_W = BOARD_W + 2 * CLEAR
 IN_H = BOARD_H + 2 * CLEAR
 IN_R = BOARD_R + CLEAR
+PW, PH, PR = IN_W - 2 * PLATE_GAP, IN_H - 2 * PLATE_GAP, IN_R - PLATE_GAP
 
 Z_BOARD_BOT = FLOOR + STANDOFF
 Z_BOARD_TOP = Z_BOARD_BOT + BOARD_T
 Z_ROOF_IN = Z_BOARD_TOP + ROOF_GAP
-Z_TOP = Z_ROOF_IN + ROOF_T
+Z_TOP = Z_ROOF_IN + ROOF_T          # top of the lid plate
+Z_W = Z_TOP + BEZEL                 # top of the walls
 
 
 # ------------------------------------------------------------------ helpers
@@ -95,36 +125,103 @@ def box(x0, y0, z0, x1, y1, z1):
             .translate((x0, y0, z0)))
 
 
+def snap_frame(side, pos):
+    """Rotation about Z and the plate-edge point for a snap arm."""
+    return {"top": (0, (pos, PH / 2)), "bottom": (180, (pos, -PH / 2)),
+            "right": (-90, (PW / 2, pos)), "left": (90, (-PW / 2, pos))}[side]
+
+
+def to_world(shape, side, pos):
+    ang, (cx, cy) = snap_frame(side, pos)
+    return shape.rotate((0, 0, 0), (0, 0, 1), ang).translate((cx, cy, 0))
+
+
+def snap_barb_u():
+    return SNAP_L / 2 - 0.5 - BARB_LEN / 2        # barb centre along the arm
+
+
+def snap_local_slot():
+    """Cuts that free the spring arm. Local frame: plate edge at y=0, plate at y<0."""
+    along = box(-SNAP_L / 2, -SNAP_AW - SNAP_SW, Z_ROOF_IN - 1, SNAP_L / 2 + SNAP_SW, -SNAP_AW, Z_TOP + 1)
+    end = box(SNAP_L / 2, -SNAP_AW - SNAP_SW, Z_ROOF_IN - 1, SNAP_L / 2 + SNAP_SW, 0.5, Z_TOP + 1)
+    relief = cyl(-SNAP_L / 2, -SNAP_AW - SNAP_SW / 2, SNAP_SW + 0.6, Z_ROOF_IN - 1, Z_TOP + 1)
+    return along.union(end).union(relief)
+
+
+def snap_local_barb():
+    u0, u1 = snap_barb_u() - BARB_LEN / 2, snap_barb_u() + BARB_LEN / 2
+    z0 = Z_ROOF_IN
+    pts = [(-0.6, z0), (0, z0), (BARB, z0 + 1.2), (BARB, z0 + 1.4), (0, z0 + 2.3), (-0.6, z0 + 2.3)]
+    return cq.Workplane("YZ").workplane(offset=u0).polyline(pts).close().extrude(u1 - u0)
+
+
+def snap_local_window():
+    u = snap_barb_u()
+    return box(u - SNAP_WIN_LEN / 2, 0.05, Z_ROOF_IN - 0.3, u + SNAP_WIN_LEN / 2, WALL + 1.0,
+               Z_ROOF_IN + SNAP_WIN_TOP)
+
+
 # --------------------------------------------------------------------- tray
+def lead_in_cutter():
+    """Chamfer on the inside top edge of the walls, helps the lid plate in."""
+    try:
+        s = (cq.Workplane("XY").workplane(offset=Z_W - LEAD_IN).sketch()
+             .rect(IN_W, IN_H).vertices().fillet(IN_R).finalize()
+             .extrude(LEAD_IN + 0.2, taper=-45))
+        return s
+    except Exception:
+        return None
+
+
 def build_tray():
-    tray = rrect(OUT_W, OUT_H, OUT_R, 0, FLOOR)
+    outer = rrect(OUT_W, OUT_H, OUT_R, 0, Z_W)
+    outer = outer.faces("<Z").edges().fillet(FILLET_BOTTOM)
+    outer = outer.faces(">Z").edges().fillet(FILLET_TOP)
+    tray = outer.cut(rrect(IN_W, IN_H, IN_R, FLOOR, Z_W + 1))
+    cutter = lead_in_cutter()
+    if cutter is not None:
+        tray = tray.cut(cutter)
+
     if EARS:
         for sx in (-1, 1):
-            x_in = sx * (OUT_W / 2 - 2.0)
-            x_out = sx * (OUT_W / 2 + EAR_LEN)
-            ear = box(min(x_in, x_out), EAR_Y - EAR_W / 2, 0,
-                      max(x_in, x_out), EAR_Y + EAR_W / 2, FLOOR)
+            x_in, x_out = sx * (OUT_W / 2 - 2.0), sx * (OUT_W / 2 + EAR_LEN)
+            ear = box(min(x_in, x_out), EAR_Y - EAR_W / 2, 0, max(x_in, x_out), EAR_Y + EAR_W / 2, FLOOR)
+            ear = ear.edges("|Z").edges(">X" if sx > 0 else "<X").fillet(EAR_R)
+            ear = ear.faces("<Z").edges().fillet(0.8)
             tray = tray.union(ear)
-            hole = cyl(sx * (OUT_W / 2 + EAR_LEN - 5.0), EAR_Y, EAR_HOLE_D, -1, FLOOR + 1)
-            tray = tray.cut(hole)
+            tray = tray.cut(cyl(sx * (OUT_W / 2 + EAR_LEN - 5.5), EAR_Y, EAR_HOLE_D, -1, FLOOR + 1))
+
     for x, y in HOLES:
         tray = tray.union(cyl(x, y, POST_D, FLOOR - 0.01, Z_BOARD_BOT))
-        tray = tray.cut(cyl(x, y, PILOT_D, Z_BOARD_BOT - PILOT_DEPTH, Z_BOARD_BOT + 1))
-    # pillars under the WAGO terminals so pressing a button does not flex the board
+        pin = cyl(x, y, PIN_D, Z_BOARD_BOT - 0.01, Z_BOARD_TOP + PIN_ABOVE).faces(">Z").edges().chamfer(0.4)
+        tray = tray.union(pin)
     for name, (xa, xb) in WAGO_BUTTONS.items():
         tray = tray.union(cyl((xa + xb) / 2, WAGO_Y_CENTRE, WAGO_PILLAR_D, FLOOR - 0.01, Z_BOARD_BOT))
+
+    # window per WAGO terminal in the front wall
+    y_front = -(OUT_H / 2) - 1
+    for name, (xa, xb) in WAGO_BUTTONS.items():
+        xc = (xa + xb) / 2 + 0.15
+        tray = tray.cut(box(xc - WAGO_WIRE_WIN_W / 2, y_front, Z_BOARD_TOP,
+                            xc + WAGO_WIRE_WIN_W / 2, -(IN_H / 2) + 0.5, Z_BOARD_TOP + WAGO_WIRE_WIN_H))
+    # USB-C window in the left wall
+    tray = tray.cut(box(-(OUT_W / 2) - 1, USB_Y - USB_WIN_W / 2, Z_BOARD_TOP + USB_Z - USB_WIN_H / 2,
+                        -(IN_W / 2) + 0.5, USB_Y + USB_WIN_W / 2, Z_BOARD_TOP + USB_Z + USB_WIN_H / 2))
+    # snap windows
+    for side, pos in SNAPS:
+        tray = tray.cut(to_world(snap_local_window(), side, pos))
     return tray
 
 
 # ---------------------------------------------------------------------- lid
 def build_lid():
-    outer = rrect(OUT_W, OUT_H, OUT_R, FLOOR, Z_TOP)
-    cavity = rrect(IN_W, IN_H, IN_R, FLOOR - 1, Z_ROOF_IN)
-    lid = outer.cut(cavity)
+    lid = rrect(PW, PH, PR, Z_ROOF_IN, Z_TOP)
 
-    # posts that clamp the board against the tray posts
+    # posts that press the board onto the tray posts, with a bore for the locating pins
     for x, y in HOLES:
-        lid = lid.union(cyl(x, y, LID_POST_D, Z_BOARD_TOP, Z_ROOF_IN + 0.01))
+        lid = lid.union(cyl(x, y, LID_POST_D, Z_BOARD_TOP + LID_POST_GAP, Z_ROOF_IN + 0.01))
+        lid = lid.cut(cyl(x, y, LID_POST_BORE_D, Z_BOARD_TOP + LID_POST_GAP - 1,
+                          Z_BOARD_TOP + LID_POST_GAP + LID_POST_BORE_H))
 
     # light block with a bore over each LED
     x0, y0, x1, y1 = LED_BLOCK
@@ -132,44 +229,69 @@ def build_lid():
     for x, y in LEDS:
         lid = lid.cut(cyl(x, y, LED_BORE_D, Z_BOARD_TOP + 0.5, Z_TOP + 1))
 
-    # pin-hole guides over RST and BOOT
-    for x, y in BUTTON_PINHOLES:
-        lid = lid.union(cyl(x, y, PINHOLE_TUBE_D, Z_BOARD_TOP + 2.5, Z_ROOF_IN + 0.01))
-        lid = lid.cut(cyl(x, y, PINHOLE_BORE_D, Z_BOARD_TOP + 1.0, Z_TOP + 1))
+    # flexible RST / BOOT buttons: a thin tongue cut free of the plate, plunger underneath
+    z_tongue_bot = Z_TOP - TONGUE_T
+    z_plunger_bot = Z_BOARD_TOP + SWITCH_TOP + PLUNGER_GAP
+    for x, y in SWITCHES:
+        xr = x + TONGUE_REACH                       # root of the tongue
+        lid = lid.cut(box(x - TONGUE_FREE, y - TONGUE_W / 2, Z_ROOF_IN - 1, xr - 1.0, y + TONGUE_W / 2, z_tongue_bot))
+        lid = lid.cut(box(x - TONGUE_FREE - TONGUE_SLOT, y - TONGUE_W / 2 - TONGUE_SLOT, Z_ROOF_IN - 1,
+                          x - TONGUE_FREE, y + TONGUE_W / 2 + TONGUE_SLOT, Z_TOP + 1))
+        for sy in (-1, 1):
+            y_a = y + sy * TONGUE_W / 2
+            y_b = y + sy * (TONGUE_W / 2 + TONGUE_SLOT)
+            lid = lid.cut(box(x - TONGUE_FREE - TONGUE_SLOT, min(y_a, y_b), Z_ROOF_IN - 1,
+                              xr, max(y_a, y_b), Z_TOP + 1))
+        lid = lid.union(cyl(x, y, PLUNGER_D, z_plunger_bot, z_tongue_bot + 0.01))
 
-    # screw holes with flat-head countersinks
-    for x, y in HOLES:
-        lid = lid.cut(cyl(x, y, SCREW_HOLE_D, Z_BOARD_TOP - 1, Z_TOP + 1))
-        depth = (CSK_D - SCREW_HOLE_D) / 2          # 90 degree countersink
-        csk = cq.Solid.makeCone(SCREW_HOLE_D / 2, CSK_D / 2 + 0.1, depth + 0.1,
-                                cq.Vector(x, y, Z_TOP - depth), cq.Vector(0, 0, 1))
-        lid = lid.cut(cq.Workplane("XY").add(csk))
-
-    # WAGO terminals: push-button windows in the roof, wire windows in the front wall
-    y_front = -(OUT_H / 2) - 1
+    # WAGO push-button windows
     for name, (xa, xb) in WAGO_BUTTONS.items():
-        for xb_ in (xa, xb):
+        for bx in (xa, xb):
             wx, wy = WAGO_BUTTON_WIN
-            lid = lid.cut(box(xb_ - wx / 2, WAGO_BUTTON_Y - wy / 2, Z_ROOF_IN - 0.5,
-                              xb_ + wx / 2, WAGO_BUTTON_Y + wy / 2, Z_TOP + 1))
-        xc = (xa + xb) / 2 + 0.15
-        lid = lid.cut(box(xc - WAGO_WIRE_WIN_W / 2, y_front, Z_BOARD_TOP,
-                          xc + WAGO_WIRE_WIN_W / 2, -(IN_H / 2) + 0.5, Z_BOARD_TOP + WAGO_WIRE_WIN_H))
-
-    # USB-C window in the left wall
-    lid = lid.cut(box(-(OUT_W / 2) - 1, USB_Y - USB_WIN_W / 2, Z_BOARD_TOP + USB_Z - USB_WIN_H / 2,
-                      -(IN_W / 2) + 0.5, USB_Y + USB_WIN_W / 2, Z_BOARD_TOP + USB_Z + USB_WIN_H / 2))
+            lid = lid.cut(box(bx - wx / 2, WAGO_BUTTON_Y - wy / 2, Z_ROOF_IN - 0.5,
+                              bx + wx / 2, WAGO_BUTTON_Y + wy / 2, Z_TOP + 1))
 
     # vent slots over the amplifier
     for x, y in VENT_SLOTS:
         lid = lid.cut(box(x - VENT_W / 2, y - VENT_L / 2, Z_ROOF_IN - 0.5,
                           x + VENT_W / 2, y + VENT_L / 2, Z_TOP + 1))
+
+    # spring arms with barbs
+    for side, pos in SNAPS:
+        lid = lid.cut(to_world(snap_local_slot(), side, pos))
+        lid = lid.union(to_world(snap_local_barb(), side, pos))
     return lid
 
 
 def lid_print_orientation(lid):
-    """Roof down on the bed."""
+    """Roof face down on the bed."""
     return lid.rotate((0, 0, 0), (1, 0, 0), 180).translate((0, 0, Z_TOP))
+
+
+# -------------------------------------------------------------- board dummy
+def wago_solid(xa):
+    """WAGO 235-402 from the STEP file, placed on the board frame, above the board only."""
+    step = cq.importers.importStep(os.path.join(ROOT, "cad", "235-402_331-000.step"))
+    c = xa - 3.1
+    m = cq.Matrix([[0, 0, 1, c], [1, 0, 0, -23.0], [0, 1, 0, 0]])
+    shape = step.val().transformGeometry(m)
+    return cq.Workplane("XY").add(shape).intersect(box(-60, -60, 0, 60, 60, 40))
+
+
+def build_board_dummy(min_height=1.0):
+    """Printable fit-check model of the board: PCB slab plus the tall parts as boxes.
+    Prints bottom-down, no supports. The WAGO pins under the board are left out."""
+    with open(os.path.join(HERE, "keepout.json")) as f:
+        comps = json.load(f)["components"]
+    dummy = rrect(BOARD_W, BOARD_H, BOARD_R, 0, BOARD_T)
+    for x, y in HOLES:
+        dummy = dummy.cut(cyl(x, y, HOLE_D, -1, BOARD_T + 1))
+    for name, (x0, y0, h0, x1, y1, h1) in comps.items():
+        if h1 >= min_height and h1 > 0:
+            dummy = dummy.union(box(x0, y0, BOARD_T - 0.01, x1, y1, BOARD_T + h1))
+    for name, (xa, xb) in WAGO_BUTTONS.items():
+        dummy = dummy.union(wago_solid(xa).translate((0, 0, BOARD_T)))
+    return dummy
 
 
 # ---------------------------------------------------------------- fit check
@@ -191,18 +313,24 @@ def keepout_solids():
     return solids
 
 
+def volume(wp):
+    return sum(s.Volume() for s in wp.solids().vals()) if wp.vals() else 0.0
+
+
 def fit_check(tray, lid):
     board = rrect(BOARD_W, BOARD_H, BOARD_R, Z_BOARD_BOT, Z_BOARD_TOP)
     for x, y in HOLES:
         board = board.cut(cyl(x, y, HOLE_D, Z_BOARD_BOT - 1, Z_BOARD_TOP + 1))
     problems = []
+    v = volume(tray.intersect(lid))
+    if v > 0.05:
+        problems.append(("tray", "lid", round(v, 2)))
     for part_name, part in (("tray", tray), ("lid", lid)):
-        v = part.intersect(board).val().Volume() if part.intersect(board).vals() else 0.0
+        v = volume(part.intersect(board))
         if v > 0.05:
             problems.append((part_name, "board", round(v, 2)))
         for name, s in keepout_solids().items():
-            inter = part.intersect(s)
-            vol = sum(sol.Volume() for sol in inter.solids().vals()) if inter.vals() else 0.0
+            vol = volume(part.intersect(s))
             if vol > 0.05:
                 problems.append((part_name, name, round(vol, 2)))
     return problems
@@ -218,12 +346,13 @@ def export(shape, name):
 
 if __name__ == "__main__":
     tray, lid = build_tray(), build_lid()
-    print(f"outer {OUT_W:.1f} x {OUT_H:.1f} x {Z_TOP:.1f} mm (ears add {EAR_LEN:.0f} mm each side)")
-    print(f"board top at z={Z_BOARD_TOP:.1f}, roof inside z={Z_ROOF_IN:.1f}, roof top z={Z_TOP:.1f}")
+    print(f"outer {OUT_W:.1f} x {OUT_H:.1f} x {Z_W:.1f} mm (ears add {EAR_LEN:.0f} mm each side)")
+    print(f"board top z={Z_BOARD_TOP:.1f}, lid plate z={Z_ROOF_IN:.1f}..{Z_TOP:.1f}, wall top z={Z_W:.1f}")
     if "--no-check" not in sys.argv:
         problems = fit_check(tray, lid)
         print("fit check:", "clear" if not problems else problems)
     export(tray, "tray")
     export(lid_print_orientation(lid), "lid_print")
     export(lid, "lid_assembled")
+    export(build_board_dummy(), "board_dummy")
     print("exported stl/ and step/")
