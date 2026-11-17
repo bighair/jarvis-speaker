@@ -54,7 +54,7 @@ LID_POST_BORE_D, LID_POST_BORE_H = 3.6, 1.2
 # WAGO 235-402 terminals (pole centres, front face flush with the board edge)
 WAGO_Y_CENTRE = -23.9
 WAGO_BUTTONS = {"J_SPK": (-22.5, -17.5), "J_PWR": (10.5, 15.5)}   # button X centres
-WAGO_BUTTON_Y = -25.0          # button centre along Y
+WAGO_BUTTON_Y = -24.4          # button centre along Y (buttons span Y -26.4 to -22.4)
 WAGO_BUTTON_WIN = (5.3, 5.0)   # roof window around each push button (X, Y)
 WAGO_WIRE_WIN_W = 12.6         # wire window in the front wall, per terminal
 WAGO_WIRE_WIN_H = 9.8          # above the board top surface
@@ -305,9 +305,9 @@ def lid_engraving():
     # + and - above each WAGO push-button window
     for name, (xa, xb) in WAGO_BUTTONS.items():
         for kind, bx in (("+", xa), ("-", xb)):
-            bar = box(bx - LID_SIGN_LEN / 2, -20.2 - LID_SIGN_T / 2, z_e, bx + LID_SIGN_LEN / 2, -20.2 + LID_SIGN_T / 2, Z_TOP + 1)
+            bar = box(bx - LID_SIGN_LEN / 2, -19.4 - LID_SIGN_T / 2, z_e, bx + LID_SIGN_LEN / 2, -19.4 + LID_SIGN_T / 2, Z_TOP + 1)
             if kind == "+":
-                bar = bar.union(box(bx - LID_SIGN_T / 2, -20.2 - LID_SIGN_LEN / 2, z_e, bx + LID_SIGN_T / 2, -20.2 + LID_SIGN_LEN / 2, Z_TOP + 1))
+                bar = bar.union(box(bx - LID_SIGN_T / 2, -19.4 - LID_SIGN_LEN / 2, z_e, bx + LID_SIGN_T / 2, -19.4 + LID_SIGN_LEN / 2, Z_TOP + 1))
             shapes.append(bar)
     # RST and BOOT names, with an arrow pointing at the tongue
     for txt, ty in SWITCH_LABELS:
@@ -387,11 +387,13 @@ def lid_print_orientation(lid):
 
 
 # -------------------------------------------------------------- board dummy
-def wago_solid(xa):
-    """WAGO 235-402 from the STEP file, placed on the board frame, above the board only."""
+def wago_solid(xmid):
+    """WAGO 235-402 from the STEP file, placed on the board frame, above the board only.
+    STEP axes: x is the depth with the wire holes on the +x face, y is the height (pins go below 0),
+    z is the width. The wire face must point at the board edge (-Y). Pins are on a 5 mm grid centred
+    on STEP x = -2.5, z = 5.5, which sit at X = xmid +/- 2.5, Y = -23.9 +/- 2.5."""
     step = cq.importers.importStep(os.path.join(ROOT, "cad", "235-402_331-000.step"))
-    c = xa - 3.1
-    m = cq.Matrix([[0, 0, 1, c], [1, 0, 0, -23.0], [0, 1, 0, 0]])
+    m = cq.Matrix([[0, 0, -1, xmid + 5.5], [-1, 0, 0, WAGO_Y_CENTRE - 2.5], [0, 1, 0, 0]])
     shape = step.val().transformGeometry(m)
     return cq.Workplane("XY").add(shape).intersect(box(-60, -60, 0, 60, 60, 40))
 
@@ -408,7 +410,7 @@ def build_board_dummy(min_height=1.0):
         if h1 >= min_height and h1 > 0:
             dummy = dummy.union(box(x0, y0, BOARD_T - 0.01, x1, y1, BOARD_T + h1))
     for name, (xa, xb) in WAGO_BUTTONS.items():
-        dummy = dummy.union(wago_solid(xa).translate((0, 0, BOARD_T)))
+        dummy = dummy.union(wago_solid((xa + xb) / 2).translate((0, 0, BOARD_T)))
     return dummy
 
 
@@ -419,12 +421,13 @@ def keepout_solids():
     solids = {}
     for name, (x0, y0, h0, x1, y1, h1) in comps.items():
         solids[name] = box(x0, y0, Z_BOARD_TOP + h0, x1, y1, Z_BOARD_TOP + h1)
-    # WAGO 235-402: STEP x -> board Y (front face at -31), STEP y -> height, STEP z -> board X
+    # WAGO 235-402 (see wago_solid for the axis mapping). Body 11 wide x 12.6 deep x 9.1 tall, wire face
+    # flush with the board edge at Y = -31. Buttons 4.3 x 4.0, rising to 15.5 mm.
     for name, (xa, xb) in WAGO_BUTTONS.items():
-        x0 = xa - 3.1
-        solids[name + "_body"] = box(x0, -31.0, Z_BOARD_TOP, x0 + 11.0, -31.0 + 12.6, Z_BOARD_TOP + 9.1)
+        xm = (xa + xb) / 2
+        solids[name + "_body"] = box(xm - 5.5, -31.0, Z_BOARD_TOP, xm + 5.5, -18.4, Z_BOARD_TOP + 9.1)
         for bx in (xa, xb):
-            solids[f"{name}_button_{bx}"] = box(bx - 2.15, -27.0, Z_BOARD_TOP + 9.1, bx + 2.15, -23.0, Z_BOARD_TOP + 15.5)
+            solids[f"{name}_button_{bx}"] = box(bx - 2.15, -26.4, Z_BOARD_TOP + 9.1, bx + 2.15, -22.4, Z_BOARD_TOP + 15.5)
         for px in (xa, xb):
             for py in (WAGO_Y_CENTRE - 2.5, WAGO_Y_CENTRE + 2.5):
                 solids[f"{name}_pin_{px}_{py}"] = box(px - 0.6, py - 0.6, Z_BOARD_BOT - 3.6, px + 0.6, py + 0.6, Z_BOARD_BOT)
