@@ -84,10 +84,11 @@ LABEL_RAISE = 0.5       # raised text on the tray walls
 LABEL_ENGRAVE = 0.4     # engraved text on the lid top
 SIGN_LEN, SIGN_T = 3.4, 0.9    # length and stroke of the + and - signs on the front wall
 LID_SIGN_LEN, LID_SIGN_T = 3.0, 0.9
-# Raised icons on the left wall, one per LED, in line with the LED (same Y) and stacked in height:
-# power (lightning bolt) above, WiFi below. Y is the LED's board Y, Z is the icon centre.
-WALL_ICON_POWER = (-16.0, 16.5)
-WALL_ICON_WIFI = (-18.5, 10.8)
+# Raised icons on the left wall, side by side at the height of the lid plate (Z 19.3 to 21.7).
+# Viewed from outside the wall, right is -Y, so power is on the left and WiFi on the right, the same
+# order as the LEDs. The pair is centred on the two LEDs (Y -17.25). Values are (Y centre, Z centre).
+WALL_ICON_POWER = (-14.4, 19.5)
+WALL_ICON_WIFI = (-19.5, 19.5)
 BOLT_PTS = [(0.9, 2.4), (0.1, 1.15), (0.7, 1.15), (0.5, 0.0), (1.5, 1.45), (0.9, 1.45), (1.3, 2.4)]
 BOLT_SCALE = 1.9                # bolt is 1.6 x 2.4 at 1.0
 WIFI_DOT_R = 0.55

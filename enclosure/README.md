@@ -24,7 +24,7 @@ Two-part case for the 74 x 62 mm board. Parametric CadQuery source: `enclosure.p
 - **Vents:** three slots over the amplifier.
 - **Labels, raised 0.5 mm on the tray walls:** SPEAKER and POWER IN above the wire windows, + and - signs below each window (left pole +, right pole -), and USB above the USB-C window.
 - **Labels, engraved 0.4 mm in the lid top:** RST and BOOT names with an arrow pointing at each tongue (beside the tongue root), and + and - above each WAGO push-button window.
-- **Icons, raised 0.5 mm on the left wall:** a lightning bolt (power) and a WiFi symbol, each level with its LED (same Y as the LED hole, power at Y -16, WiFi at Y -18.5). They are stacked in height because the LEDs are only 2.5 mm apart: power above, WiFi below. Move them with `WALL_ICON_POWER`, `WALL_ICON_WIFI` and scale with `BOLT_SCALE` and `WIFI_RINGS`.
+- **Icons, raised 0.5 mm on the left wall:** a lightning bolt (power) and a WiFi symbol side by side at the height of the lid plate (Z about 19.5), centred on the two LEDs. Seen from outside the wall power is on the left and WiFi on the right, the same order as the LEDs. They are 1 to 1.6 mm off each LED's exact Y because the LEDs are only 2.5 mm apart. Move them with `WALL_ICON_POWER` and `WALL_ICON_WIFI` (Y centre, Z centre) and scale with `BOLT_SCALE` and `WIFI_RINGS`.
 - **Pillars under the base:** two small pillars sit under the centre of each WAGO terminal (not four). They hold the board up so pressing a WAGO button doesn't flex it.
 
 ## Print notes
