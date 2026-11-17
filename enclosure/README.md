@@ -14,11 +14,13 @@ Two-part case for the 74 x 62 mm board. Parametric CadQuery source: `enclosure.p
 - **Tray:** floor, four walls and four posts. A pin on each post goes through a board mounting hole and locates the board. The tray stays on the speaker, with the ears screwed to the speaker back. Outer edges are rounded (1.2 mm at the bottom, 1.0 mm at the top) and the ears have 3.5 mm corner radii.
 - **Lid:** a flat plate that drops into the tray and sits 2.2 mm below the rim. Six spring arms are cut into its edge. Each arm has a barb that snaps into a window in the tray wall. The four posts under the plate press the board onto the tray posts.
 - **To remove the lid:** pull up firmly, or push the barbs in through the wall windows with a small screwdriver.
-- **RST and BOOT:** each is a thin tongue (1.0 mm) cut into the lid, with a plunger underneath that presses the switch when you push the tongue. Plunger to switch gap is 0.4 mm.
+- **RST and BOOT:** each is a thin tongue (1.0 mm) cut into the lid, with a plunger underneath that presses the switch when you push the tongue. The free end has a 2.0 mm corner radius (`TONGUE_R`; 2.75 would be a full round). Plunger to switch gap is 0.4 mm.
 - **WAGO terminals:** each has a wire window in the front wall and a roof window over each push button. The buttons end flush with the rim.
 - **USB-C:** a 13 x 7 mm window in the left wall.
 - **LEDs:** a bored block under the lid over each LED.
 - **Vents:** three slots over the amplifier.
+- **Labels, raised 0.5 mm on the tray walls:** SPEAKER and POWER IN above the wire windows, + and - signs below each window (left pole +, right pole -), and USB above the USB-C window.
+- **Labels, engraved 0.4 mm in the lid top:** + and - above each WAGO push-button window, and PWR and WIFI beside the two LED holes. The LED text is about 2 mm tall with strokes near 0.4 mm, so it is at the limit of a 0.4 mm nozzle. If it prints badly, raise `LED_LABEL_SIZE` and move the two lines further apart, or drop them.
 - **Pillars under the base:** two small pillars sit under the centre of each WAGO terminal (not four). They hold the board up so pressing a WAGO button doesn't flex it.
 
 ## Print notes
@@ -33,4 +35,4 @@ Two-part case for the 74 x 62 mm board. Parametric CadQuery source: `enclosure.p
 ## Not done yet
 - Stepped roof (about 7 mm lower over most of the board, needs supports).
 - Strain relief for the wires, a wall-mount design for the speaker beyond the two ears.
-- Text on the lid (labels for RST, BOOT and the LEDs).
+- Labels for RST and BOOT.

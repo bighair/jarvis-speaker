@@ -75,8 +75,18 @@ TONGUE_FREE = 3.5                               # tongue past the plunger centre
 TONGUE_REACH = 10.0                             # plunger to the root of the tongue
 TONGUE_T = 1.0                                  # thin, flexing part
 TONGUE_SLOT = 0.8
+TONGUE_R = 2.0                                  # corner radius at the free end (width/2 would be a full round)
 PLUNGER_D = 3.2
 PLUNGER_GAP = 0.4                               # plunger to switch at rest
+
+# Labels
+LABEL_RAISE = 0.5       # raised text on the tray walls
+LABEL_ENGRAVE = 0.4     # engraved text on the lid top
+SIGN_LEN, SIGN_T = 3.4, 0.9    # length and stroke of the + and - signs on the front wall
+LID_SIGN_LEN, LID_SIGN_T = 3.0, 0.9
+LED_LABELS = [("PWR", -16.0), ("WIFI", -18.5)]   # text beside each LED bore, left aligned at LED_LABEL_X
+LED_LABEL_X = -30.0
+LED_LABEL_SIZE = 2.75   # font size, about 2 mm cap height
 
 VENT_SLOTS = [(4.0, -6.0), (6.0, -6.0), (8.0, -6.0)]  # over the amplifier
 VENT_W, VENT_L = 1.2, 8.0
@@ -125,6 +135,20 @@ def cyl(x, y, d, z0, z1):
 def box(x0, y0, z0, x1, y1, z1):
     return (cq.Workplane("XY").box(x1 - x0, y1 - y0, z1 - z0, centered=False)
             .translate((x0, y0, z0)))
+
+
+def rbox(x0, y0, z0, x1, y1, z1, r, side="<X"):
+    """Box with the two vertical edges on one side rounded."""
+    return box(x0, y0, z0, x1, y1, z1).edges("|Z").edges(side).fillet(r)
+
+
+def sign(kind, cx, cz, length, thick, y_face, y_out):
+    """Plus or minus made of bars, in the XZ plane, between y_face and y_out."""
+    ya, yb = min(y_face, y_out), max(y_face, y_out)
+    bar = box(cx - length / 2, ya, cz - thick / 2, cx + length / 2, yb, cz + thick / 2)
+    if kind == "+":
+        bar = bar.union(box(cx - thick / 2, ya, cz - length / 2, cx + thick / 2, yb, cz + length / 2))
+    return bar
 
 
 def snap_frame(side, pos):
@@ -212,6 +236,18 @@ def build_tray():
     # snap windows
     for side, pos in SNAPS:
         tray = tray.cut(to_world(snap_local_window(), side, pos))
+
+    # raised labels on the outside of the walls
+    y_wall = -OUT_H / 2
+    for name, cap in (("J_SPK", "SPEAKER"), ("J_PWR", "POWER IN")):
+        xa, xb = WAGO_BUTTONS[name]
+        xc = (xa + xb) / 2 + 0.15
+        pl = cq.Plane(origin=(xc, y_wall + 0.2, 21.0), xDir=(1, 0, 0), normal=(0, -1, 0))
+        tray = tray.union(cq.Workplane(pl).text(cap, 3.6, LABEL_RAISE + 0.2, kind="bold", halign="center", valign="center"))
+        for kind, bx in (("+", xa), ("-", xb)):
+            tray = tray.union(sign(kind, bx, 4.6, SIGN_LEN, SIGN_T, y_wall + 0.2, y_wall - LABEL_RAISE))
+    pl = cq.Plane(origin=(-OUT_W / 2 + 0.2, USB_Y, 16.0), xDir=(0, -1, 0), normal=(-1, 0, 0))
+    tray = tray.union(cq.Workplane(pl).text("USB", 4.5, LABEL_RAISE + 0.2, kind="bold", halign="center", valign="center"))
     return tray
 
 
@@ -236,14 +272,15 @@ def build_lid():
     z_plunger_bot = Z_BOARD_TOP + SWITCH_TOP + PLUNGER_GAP
     for x, y in SWITCHES:
         xr = x + TONGUE_REACH                       # root of the tongue
-        lid = lid.cut(box(x - TONGUE_FREE, y - TONGUE_W / 2, Z_ROOF_IN - 1, xr - 1.0, y + TONGUE_W / 2, z_tongue_bot))
-        lid = lid.cut(box(x - TONGUE_FREE - TONGUE_SLOT, y - TONGUE_W / 2 - TONGUE_SLOT, Z_ROOF_IN - 1,
-                          x - TONGUE_FREE, y + TONGUE_W / 2 + TONGUE_SLOT, Z_TOP + 1))
-        for sy in (-1, 1):
-            y_a = y + sy * TONGUE_W / 2
-            y_b = y + sy * (TONGUE_W / 2 + TONGUE_SLOT)
-            lid = lid.cut(box(x - TONGUE_FREE - TONGUE_SLOT, min(y_a, y_b), Z_ROOF_IN - 1,
-                              xr, max(y_a, y_b), Z_TOP + 1))
+        xf = x - TONGUE_FREE                        # free end
+        hw = TONGUE_W / 2
+        # thinner part of the tongue: pocket from the underside, rounded at the free end
+        lid = lid.cut(rbox(xf, y - hw, Z_ROOF_IN - 1, xr - 1.0, y + hw, z_tongue_bot, TONGUE_R))
+        # slot round the tongue (open at the root), following the same rounded outline
+        outer = rbox(xf - TONGUE_SLOT, y - hw - TONGUE_SLOT, Z_ROOF_IN - 1, xr, y + hw + TONGUE_SLOT,
+                     Z_TOP + 1, TONGUE_R + TONGUE_SLOT)
+        tongue = rbox(xf, y - hw, Z_ROOF_IN - 2, xr + 1.0, y + hw, Z_TOP + 2, TONGUE_R)
+        lid = lid.cut(outer.cut(tongue))
         lid = lid.union(cyl(x, y, PLUNGER_D, z_plunger_bot, z_tongue_bot + 0.01))
 
     # WAGO push-button windows
@@ -257,6 +294,18 @@ def build_lid():
     for x, y in VENT_SLOTS:
         lid = lid.cut(box(x - VENT_W / 2, y - VENT_L / 2, Z_ROOF_IN - 0.5,
                           x + VENT_W / 2, y + VENT_L / 2, Z_TOP + 1))
+
+    # engraved labels on the lid top: + and - by each WAGO push button, LED names
+    z_e = Z_TOP - LABEL_ENGRAVE
+    for name, (xa, xb) in WAGO_BUTTONS.items():
+        for kind, bx in (("+", xa), ("-", xb)):
+            bar = box(bx - LID_SIGN_LEN / 2, -20.2 - LID_SIGN_T / 2, z_e, bx + LID_SIGN_LEN / 2, -20.2 + LID_SIGN_T / 2, Z_TOP + 1)
+            if kind == "+":
+                bar = bar.union(box(bx - LID_SIGN_T / 2, -20.2 - LID_SIGN_LEN / 2, z_e, bx + LID_SIGN_T / 2, -20.2 + LID_SIGN_LEN / 2, Z_TOP + 1))
+            lid = lid.cut(bar)
+    for txt, ty in LED_LABELS:
+        pl = cq.Plane(origin=(LED_LABEL_X, ty, z_e), xDir=(1, 0, 0), normal=(0, 0, 1))
+        lid = lid.cut(cq.Workplane(pl).text(txt, LED_LABEL_SIZE, LABEL_ENGRAVE + 1, kind="bold", halign="left", valign="center"))
 
     # spring arms with barbs
     for side, pos in SNAPS:
