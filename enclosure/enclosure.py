@@ -93,6 +93,10 @@ WIFI_DOT = (-28.55, -21.55)     # centre of the dot
 WIFI_DOT_R = 0.45
 WIFI_RINGS = [(1.15, 1.70), (2.20, 2.75)]   # inner and outer radius of each arc
 
+SWITCH_LABELS = [("RST", -4.0), ("BOOT", -11.0)]   # engraved beside the root of each tongue
+SWITCH_LABEL_X = -16.6      # text start (left aligned). A small arrow points at the tongue.
+SWITCH_LABEL_SIZE = 3.4     # font size, about 2.5 mm cap height
+
 VENT_SLOTS = [(4.0, -6.0), (6.0, -6.0), (8.0, -6.0)]  # over the amplifier
 VENT_W, VENT_L = 1.2, 8.0
 
@@ -204,7 +208,28 @@ def lead_in_cutter():
         return None
 
 
-def build_tray():
+def tray_labels():
+    """Raised text and signs on the outside of the front and left walls, starting flush with the wall face."""
+    y_wall = -OUT_H / 2
+    out = None
+    def add(shape):
+        nonlocal out
+        out = shape if out is None else out.union(shape)
+    for name, cap in (("J_SPK", "SPEAKER"), ("J_PWR", "POWER IN")):
+        xa, xb = WAGO_BUTTONS[name]
+        xc = (xa + xb) / 2 + 0.15
+        pl = cq.Plane(origin=(xc, y_wall + 0.2, 21.0), xDir=(1, 0, 0), normal=(0, -1, 0))
+        add(cq.Workplane(pl).text(cap, 3.6, LABEL_RAISE + 0.2, kind="bold", halign="center", valign="center"))
+        for kind, bx in (("+", xa), ("-", xb)):
+            add(sign(kind, bx, 4.6, SIGN_LEN, SIGN_T, y_wall + 0.2, y_wall - LABEL_RAISE))
+    front = out.intersect(box(-60, -60, 0, 60, y_wall, 40))        # only the part outside the wall
+    pl = cq.Plane(origin=(-OUT_W / 2 + 0.2, USB_Y, 16.0), xDir=(0, -1, 0), normal=(-1, 0, 0))
+    usb = cq.Workplane(pl).text("USB", 4.5, LABEL_RAISE + 0.2, kind="bold", halign="center", valign="center")
+    usb = usb.intersect(box(-60, -60, 0, -OUT_W / 2, 60, 40))
+    return front.union(usb)
+
+
+def build_tray(labels=True):
     outer = rrect(OUT_W, OUT_H, OUT_R, 0, Z_W)
     outer = outer.faces("<Z").edges().fillet(FILLET_BOTTOM)
     outer = outer.faces(">Z").edges().fillet(FILLET_TOP)
@@ -242,21 +267,55 @@ def build_tray():
     for side, pos in SNAPS:
         tray = tray.cut(to_world(snap_local_window(), side, pos))
 
-    # raised labels on the outside of the walls
-    y_wall = -OUT_H / 2
-    for name, cap in (("J_SPK", "SPEAKER"), ("J_PWR", "POWER IN")):
-        xa, xb = WAGO_BUTTONS[name]
-        xc = (xa + xb) / 2 + 0.15
-        pl = cq.Plane(origin=(xc, y_wall + 0.2, 21.0), xDir=(1, 0, 0), normal=(0, -1, 0))
-        tray = tray.union(cq.Workplane(pl).text(cap, 3.6, LABEL_RAISE + 0.2, kind="bold", halign="center", valign="center"))
-        for kind, bx in (("+", xa), ("-", xb)):
-            tray = tray.union(sign(kind, bx, 4.6, SIGN_LEN, SIGN_T, y_wall + 0.2, y_wall - LABEL_RAISE))
-    pl = cq.Plane(origin=(-OUT_W / 2 + 0.2, USB_Y, 16.0), xDir=(0, -1, 0), normal=(-1, 0, 0))
-    tray = tray.union(cq.Workplane(pl).text("USB", 4.5, LABEL_RAISE + 0.2, kind="bold", halign="center", valign="center"))
+    if labels:
+        tray = tray.union(tray_labels())
     return tray
 
 
 # ---------------------------------------------------------------------- lid
+def lid_engraving():
+    """Everything engraved into the lid top, as one solid from LABEL_ENGRAVE deep up past the surface."""
+    z_e = Z_TOP - LABEL_ENGRAVE
+    shapes = []
+    # + and - above each WAGO push-button window
+    for name, (xa, xb) in WAGO_BUTTONS.items():
+        for kind, bx in (("+", xa), ("-", xb)):
+            bar = box(bx - LID_SIGN_LEN / 2, -20.2 - LID_SIGN_T / 2, z_e, bx + LID_SIGN_LEN / 2, -20.2 + LID_SIGN_T / 2, Z_TOP + 1)
+            if kind == "+":
+                bar = bar.union(box(bx - LID_SIGN_T / 2, -20.2 - LID_SIGN_LEN / 2, z_e, bx + LID_SIGN_T / 2, -20.2 + LID_SIGN_LEN / 2, Z_TOP + 1))
+            shapes.append(bar)
+    # power icon (lightning bolt) and WiFi icon (dot and two arcs)
+    bx0, by0 = BOLT_ORIGIN
+    shapes.append(cq.Workplane("XY").workplane(offset=z_e)
+                  .polyline([(bx0 + px * BOLT_SCALE, by0 + py * BOLT_SCALE) for px, py in BOLT_PTS]).close()
+                  .extrude(LABEL_ENGRAVE + 1))
+    wx, wy = WIFI_DOT
+    wifi = cyl(wx, wy, 2 * WIFI_DOT_R, z_e, Z_TOP + 1)
+    wedge = (cq.Workplane("XY").workplane(offset=z_e - 0.1)
+             .polyline([(wx, wy), (wx - 5, wy + 5), (wx + 5, wy + 5)]).close().extrude(LABEL_ENGRAVE + 1.2))
+    for r_in, r_out in WIFI_RINGS:
+        ring = cyl(wx, wy, 2 * r_out, z_e, Z_TOP + 1).cut(cyl(wx, wy, 2 * r_in, z_e - 1, Z_TOP + 2))
+        wifi = wifi.union(ring.intersect(wedge))
+    shapes.append(wifi)
+    # RST and BOOT names, with an arrow pointing at the tongue
+    for txt, ty in SWITCH_LABELS:
+        pl = cq.Plane(origin=(SWITCH_LABEL_X, ty, z_e), xDir=(1, 0, 0), normal=(0, 0, 1))
+        shapes.append(cq.Workplane(pl).text(txt, SWITCH_LABEL_SIZE, LABEL_ENGRAVE + 1, kind="bold",
+                                            halign="left", valign="center"))
+        shapes.append(cq.Workplane("XY").workplane(offset=z_e)
+                      .polyline([(SWITCH_LABEL_X - 1.0, ty + 0.9), (SWITCH_LABEL_X - 1.0, ty - 0.9),
+                                 (SWITCH_LABEL_X - 2.6, ty)]).close().extrude(LABEL_ENGRAVE + 1))
+    out = shapes[0]
+    for sh in shapes[1:]:
+        out = out.union(sh)
+    return out
+
+
+def lid_inlay():
+    """Solid that fills the engraving exactly (flush with the lid top). Print it in a second colour."""
+    return lid_engraving().intersect(box(-60, -60, Z_TOP - LABEL_ENGRAVE, 60, 60, Z_TOP))
+
+
 def build_lid():
     lid = rrect(PW, PH, PR, Z_ROOF_IN, Z_TOP).faces(">Z").edges().chamfer(LID_CHAMFER)
 
@@ -300,28 +359,8 @@ def build_lid():
         lid = lid.cut(box(x - VENT_W / 2, y - VENT_L / 2, Z_ROOF_IN - 0.5,
                           x + VENT_W / 2, y + VENT_L / 2, Z_TOP + 1))
 
-    # engraved labels on the lid top: + and - by each WAGO push button, LED names
-    z_e = Z_TOP - LABEL_ENGRAVE
-    for name, (xa, xb) in WAGO_BUTTONS.items():
-        for kind, bx in (("+", xa), ("-", xb)):
-            bar = box(bx - LID_SIGN_LEN / 2, -20.2 - LID_SIGN_T / 2, z_e, bx + LID_SIGN_LEN / 2, -20.2 + LID_SIGN_T / 2, Z_TOP + 1)
-            if kind == "+":
-                bar = bar.union(box(bx - LID_SIGN_T / 2, -20.2 - LID_SIGN_LEN / 2, z_e, bx + LID_SIGN_T / 2, -20.2 + LID_SIGN_LEN / 2, Z_TOP + 1))
-            lid = lid.cut(bar)
-    # power icon (lightning bolt) and WiFi icon (dot and two arcs)
-    bx0, by0 = BOLT_ORIGIN
-    bolt = (cq.Workplane("XY").workplane(offset=z_e)
-            .polyline([(bx0 + px * BOLT_SCALE, by0 + py * BOLT_SCALE) for px, py in BOLT_PTS]).close()
-            .extrude(LABEL_ENGRAVE + 1))
-    lid = lid.cut(bolt)
-    wx, wy = WIFI_DOT
-    wifi = cyl(wx, wy, 2 * WIFI_DOT_R, z_e, Z_TOP + 1)
-    wedge = (cq.Workplane("XY").workplane(offset=z_e - 0.1)
-             .polyline([(wx, wy), (wx - 5, wy + 5), (wx + 5, wy + 5)]).close().extrude(LABEL_ENGRAVE + 1.2))
-    for r_in, r_out in WIFI_RINGS:
-        ring = cyl(wx, wy, 2 * r_out, z_e, Z_TOP + 1).cut(cyl(wx, wy, 2 * r_in, z_e - 1, Z_TOP + 2))
-        wifi = wifi.union(ring.intersect(wedge))
-    lid = lid.cut(wifi)
+    # engraved labels (recesses). The same shapes, as solids, are the inlay part for a second colour.
+    lid = lid.cut(lid_engraving())
 
     # spring arms with barbs
     for side, pos in SNAPS:
@@ -419,7 +458,10 @@ if __name__ == "__main__":
         problems = fit_check(tray, lid)
         print("fit check:", "clear" if not problems else problems)
     export(tray, "tray")
+    export(build_tray(labels=False), "tray_no_labels")
+    export(tray_labels(), "tray_labels")
     export(lid_print_orientation(lid), "lid_print")
+    export(lid_print_orientation(lid_inlay()), "lid_print_inlay")
     export(lid, "lid_assembled")
     export(build_board_dummy(), "board_dummy")
     print("exported stl/ and step/")

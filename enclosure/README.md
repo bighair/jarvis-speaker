@@ -7,6 +7,9 @@ Two-part case for the 74 x 62 mm board. Parametric CadQuery source: `enclosure.p
 | Tray | `stl/tray.stl` | floor down | none |
 | Lid | `stl/lid_print.stl` | roof down (already flipped) | none |
 | Board fit model | `stl/board_dummy.stl` | bottom down | none |
+| Lid colour inlay | `stl/lid_print_inlay.stl` | as supplied, 0.4 mm thick | none |
+| Tray without labels | `stl/tray_no_labels.stl` | floor down | none |
+| Tray labels only | `stl/tray_labels.stl` | as supplied | none |
 
 `stl/lid_assembled.stl` and `step/` have the parts in assembled orientation.
 
@@ -20,7 +23,7 @@ Two-part case for the 74 x 62 mm board. Parametric CadQuery source: `enclosure.p
 - **LEDs:** a bored block under the lid over each LED.
 - **Vents:** three slots over the amplifier.
 - **Labels, raised 0.5 mm on the tray walls:** SPEAKER and POWER IN above the wire windows, + and - signs below each window (left pole +, right pole -), and USB above the USB-C window.
-- **Labels, engraved 0.4 mm in the lid top:** + and - above each WAGO push-button window, a lightning bolt (power) and a WiFi symbol (dot and two arcs) to the right of the two LED holes, in the same top-to-bottom order as the LEDs (power above WiFi). The bolt is 1.6 x 2.4 mm. Scale it with `BOLT_SCALE` if it prints poorly.
+- **Labels, engraved 0.4 mm in the lid top:** RST and BOOT names with an arrow pointing at each tongue (beside the tongue root); + and - above each WAGO push-button window, a lightning bolt (power) and a WiFi symbol (dot and two arcs) to the right of the two LED holes, in the same top-to-bottom order as the LEDs (power above WiFi). The bolt is 1.6 x 2.4 mm. Scale it with `BOLT_SCALE` if it prints poorly.
 - **Pillars under the base:** two small pillars sit under the centre of each WAGO terminal (not four). They hold the board up so pressing a WAGO button doesn't flex it.
 
 ## Print notes
@@ -32,7 +35,20 @@ Two-part case for the 74 x 62 mm board. Parametric CadQuery source: `enclosure.p
 ## Fit check
 `enclosure.py` tests every component's bounding box (`keepout.json`, taken from the board model) and the WAGO terminals against both parts, and checks tray against lid. It reports "clear".
 
+## Two-colour lettering in Bambu Studio
+The lettering is a separate part, so you don't need the paint tool.
+
+**Lid (colour changes in the first 0.4 mm only, so almost no purge):**
+1. File > Import and select `stl/lid_print.stl` and `stl/lid_print_inlay.stl` together.
+2. When Bambu Studio asks whether to load them as one object with multiple parts, say yes. Don't move either part, they already line up.
+3. In the object list, click the `lid_print_inlay` part and set its filament to the lettering colour. Leave `lid_print` on the main colour.
+4. Use 0.2 mm layers (the inlay is two layers thick). The lettering ends up on the first layers against the bed, so it prints on solid plastic and comes out flat and sharp.
+
+**Tray (raised text on the walls):** import `stl/tray_no_labels.stl` and `stl/tray_labels.stl` the same way and give `tray_labels` the second filament. The text sits at three heights on the walls (about 3 to 6 mm, 14 to 18 mm and 19 to 22 mm), so the printer changes filament mid-print and builds a prime tower. If that is too much waste, print `stl/tray.stl` in one colour. You can also load `tray.stl` and use the Color Painting tool (bucket fill) on the front faces of the letters. I haven't tried that route.
+
+The menu wording may differ between Bambu Studio versions. The parts are split exactly along the label edges, so they don't overlap.
+
 ## Not done yet
 - Stepped roof (about 7 mm lower over most of the board, needs supports).
 - Strain relief for the wires, a wall-mount design for the speaker beyond the two ears.
-- Labels for RST and BOOT.
+- 
