@@ -80,7 +80,7 @@ PLUNGER_D = 3.2
 PLUNGER_GAP = 0.4                               # plunger to switch at rest
 
 # Labels
-LABEL_RAISE = 0.5       # raised text on the tray walls
+LABEL_DEPTH_WALL = 0.8  # tray wall lettering: recess depth, filled flush by the inlay part
 LABEL_ENGRAVE = 0.4     # engraved text on the lid top
 SIGN_LEN, SIGN_T = 3.4, 0.9    # length and stroke of the + and - signs on the front wall
 LID_SIGN_LEN, LID_SIGN_T = 3.0, 0.9
@@ -214,48 +214,53 @@ def lead_in_cutter():
         return None
 
 
-def wall_icons():
-    """Lightning bolt and WiFi symbol on the left wall, each level with its LED."""
-    h = LABEL_RAISE + 0.2
-    def plane(y, z):
-        return cq.Plane(origin=(-OUT_W / 2 + 0.2, y, z), xDir=(0, -1, 0), normal=(-1, 0, 0))
+def tray_label_shapes(extra=0.0):
+    """Lettering, signs and icons on the outside of the front and left walls, as solids.
+    They run from LABEL_DEPTH_WALL inside the wall face out to `extra` mm beyond it:
+    extra=0 gives the inlay part (flush with the wall), extra>0 is used to cut the recess."""
+    d = LABEL_DEPTH_WALL
+    h = d + extra
+    y_wall, x_wall = -OUT_H / 2, -OUT_W / 2
+    out = None
+
+    def add(shape):
+        nonlocal out
+        out = shape if out is None else out.union(shape)
+
+    # front wall (faces -Y): SPEAKER / POWER IN above the windows, + and - below them
+    for name, cap in (("J_SPK", "SPEAKER"), ("J_PWR", "POWER IN")):
+        xa, xb = WAGO_BUTTONS[name]
+        xc = (xa + xb) / 2 + 0.15
+        pl = cq.Plane(origin=(xc, y_wall + d, 21.0), xDir=(1, 0, 0), normal=(0, -1, 0))
+        add(cq.Workplane(pl).text(cap, 3.6, h, kind="bold", halign="center", valign="center"))
+        for kind, bx in (("+", xa), ("-", xb)):
+            add(sign(kind, bx, 4.6, SIGN_LEN, SIGN_T, y_wall + d, y_wall - extra))
+
+    # left wall (faces -X): USB, then the power and WiFi icons
+    def left(y, z):
+        return cq.Plane(origin=(x_wall + d, y, z), xDir=(0, -1, 0), normal=(-1, 0, 0))
+    add(cq.Workplane(left(USB_Y, 16.0)).text("USB", 4.5, h, kind="bold", halign="center", valign="center"))
     y, z = WALL_ICON_POWER
-    bolt = (cq.Workplane(plane(y, z))
-            .polyline([((px - 0.8) * BOLT_SCALE, (py - 1.2) * BOLT_SCALE) for px, py in BOLT_PTS]).close().extrude(h))
+    add(cq.Workplane(left(y, z))
+        .polyline([((px - 0.8) * BOLT_SCALE, (py - 1.2) * BOLT_SCALE) for px, py in BOLT_PTS]).close().extrude(h))
     y, z = WALL_ICON_WIFI
-    pl = plane(y, z)
+    pl = left(y, z)
     wifi = cq.Workplane(pl).center(0, WIFI_DOT_DY).circle(WIFI_DOT_R).extrude(h)
     wedge = (cq.Workplane(pl).polyline([(0, WIFI_DOT_DY), (-9, WIFI_DOT_DY + 9), (9, WIFI_DOT_DY + 9)])
              .close().extrude(h))
     for r_in, r_out in WIFI_RINGS:
         ring = cq.Workplane(pl).center(0, WIFI_DOT_DY).circle(r_out).circle(r_in).extrude(h)
         wifi = wifi.union(ring.intersect(wedge))
-    return bolt.union(wifi)
+    add(wifi)
+    return out
 
 
-def tray_labels():
-    """Raised text and signs on the outside of the front and left walls, starting flush with the wall face."""
-    y_wall = -OUT_H / 2
-    out = None
-    def add(shape):
-        nonlocal out
-        out = shape if out is None else out.union(shape)
-    for name, cap in (("J_SPK", "SPEAKER"), ("J_PWR", "POWER IN")):
-        xa, xb = WAGO_BUTTONS[name]
-        xc = (xa + xb) / 2 + 0.15
-        pl = cq.Plane(origin=(xc, y_wall + 0.2, 21.0), xDir=(1, 0, 0), normal=(0, -1, 0))
-        add(cq.Workplane(pl).text(cap, 3.6, LABEL_RAISE + 0.2, kind="bold", halign="center", valign="center"))
-        for kind, bx in (("+", xa), ("-", xb)):
-            add(sign(kind, bx, 4.6, SIGN_LEN, SIGN_T, y_wall + 0.2, y_wall - LABEL_RAISE))
-    front = out.intersect(box(-60, -60, 0, 60, y_wall, 40))        # only the part outside the wall
-    pl = cq.Plane(origin=(-OUT_W / 2 + 0.2, USB_Y, 16.0), xDir=(0, -1, 0), normal=(-1, 0, 0))
-    usb = cq.Workplane(pl).text("USB", 4.5, LABEL_RAISE + 0.2, kind="bold", halign="center", valign="center")
-    usb = usb.intersect(box(-60, -60, 0, -OUT_W / 2, 60, 40))
-    icons = wall_icons().intersect(box(-60, -60, 0, -OUT_W / 2, 60, 40))
-    return front.union(usb).union(icons)
+def tray_inlay():
+    """Fills the wall recesses exactly, flush with the wall. Print it in a second colour."""
+    return tray_label_shapes(0.0)
 
 
-def build_tray(labels=True):
+def build_tray():
     outer = rrect(OUT_W, OUT_H, OUT_R, 0, Z_W)
     outer = outer.faces("<Z").edges().fillet(FILLET_BOTTOM)
     outer = outer.faces(">Z").edges().fillet(FILLET_TOP)
@@ -293,8 +298,8 @@ def build_tray(labels=True):
     for side, pos, mirror in SNAPS:
         tray = tray.cut(to_world(snap_local_window(), side, pos, mirror))
 
-    if labels:
-        tray = tray.union(tray_labels())
+    # lettering is recessed into the walls. tray_inlay() is the matching second-colour part.
+    tray = tray.cut(tray_label_shapes(1.0))
     return tray
 
 
@@ -474,8 +479,7 @@ if __name__ == "__main__":
         problems = fit_check(tray, lid)
         print("fit check:", "clear" if not problems else problems)
     export(tray, "tray")
-    export(build_tray(labels=False), "tray_no_labels")
-    export(tray_labels(), "tray_labels")
+    export(tray_inlay(), "tray_inlay")
     export(lid_print_orientation(lid), "lid_print")
     export(lid_print_orientation(lid_inlay()), "lid_print_inlay")
     export(lid, "lid_assembled")

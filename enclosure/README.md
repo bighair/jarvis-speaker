@@ -4,12 +4,11 @@ Two-part case for the 74 x 62 mm board. Parametric CadQuery source: `enclosure.p
 
 | Part | File to print | Orientation | Supports |
 |---|---|---|---|
-| Tray | `stl/tray.stl` | floor down | none |
+| Tray | `stl/tray.stl` | floor down (lettering is recessed 0.8 mm) | none |
 | Lid | `stl/lid_print.stl` | roof down (already flipped) | none |
 | Board fit model | `stl/board_dummy.stl` | bottom down | none |
 | Lid colour inlay | `stl/lid_print_inlay.stl` | as supplied, 0.4 mm thick | none |
-| Tray without labels | `stl/tray_no_labels.stl` | floor down | none |
-| Tray labels only | `stl/tray_labels.stl` | as supplied | none |
+| Tray lettering inlay | `stl/tray_inlay.stl` | as supplied, flush with the wall | none |
 
 `stl/lid_assembled.stl` and `step/` have the parts in assembled orientation.
 
@@ -22,9 +21,9 @@ Two-part case for the 74 x 62 mm board. Parametric CadQuery source: `enclosure.p
 - **USB-C:** a 13 x 7 mm window in the left wall.
 - **LEDs:** a bored block under the lid over each LED.
 - **Vents:** three slots over the amplifier.
-- **Labels, raised 0.5 mm on the tray walls:** SPEAKER and POWER IN above the wire windows, + and - signs below each window (left pole +, right pole -), and USB above the USB-C window.
+- **Labels on the tray walls, recessed 0.8 mm:** SPEAKER and POWER IN above the wire windows, + and - signs below each window (left pole +, right pole -), USB above the USB-C window, and a lightning bolt and WiFi symbol on the left wall.
 - **Labels, engraved 0.4 mm in the lid top:** RST and BOOT names with an arrow pointing at each tongue (beside the tongue root), and + and - above each WAGO push-button window.
-- **Icons, raised 0.5 mm on the left wall:** a lightning bolt (power) and a WiFi symbol side by side at the height of the lid plate (Z about 19.5), centred on the two LEDs. Seen from outside the wall power is on the left and WiFi on the right, the same order as the LEDs. They are 1 to 1.6 mm off each LED's exact Y because the LEDs are only 2.5 mm apart. Move them with `WALL_ICON_POWER` and `WALL_ICON_WIFI` (Y centre, Z centre) and scale with `BOLT_SCALE` and `WIFI_RINGS`.
+- **Wall icons:** the bolt (power) and WiFi symbol sit side by side at the height of the lid plate (Z about 19.5), centred on the two LEDs. Seen from outside the wall, power is on the left and WiFi on the right, the same order as the LEDs. They are 1 to 1.6 mm off each LED's exact Y because the LEDs are only 2.5 mm apart. Move them with `WALL_ICON_POWER` and `WALL_ICON_WIFI` (Y centre, Z centre), and scale with `BOLT_SCALE` and `WIFI_RINGS`.
 - **Pillars under the base:** two small pillars sit under the centre of each WAGO terminal (not four). They hold the board up so pressing a WAGO button doesn't flex it.
 
 ## Print notes
@@ -45,7 +44,7 @@ The lettering is a separate part, so you don't need the paint tool.
 3. In the object list, click the `lid_print_inlay` part and set its filament to the lettering colour. Leave `lid_print` on the main colour.
 4. Use 0.2 mm layers (the inlay is two layers thick). The lettering ends up on the first layers against the bed, so it prints on solid plastic and comes out flat and sharp.
 
-**Tray (raised text on the walls):** import `stl/tray_no_labels.stl` and `stl/tray_labels.stl` the same way and give `tray_labels` the second filament. The text sits at three heights on the walls (about 3 to 6 mm, 14 to 18 mm and 19 to 22 mm), so the printer changes filament mid-print and builds a prime tower. If that is too much waste, print `stl/tray.stl` in one colour. You can also load `tray.stl` and use the Color Painting tool (bucket fill) on the front faces of the letters. I haven't tried that route.
+**Tray (lettering on the walls):** import `stl/tray.stl` and `stl/tray_inlay.stl` the same way and give `tray_inlay` the second filament. The inlay is flush with the wall face and fills the recesses exactly. The lettering sits at three heights on the walls (about 3 to 6 mm, 14 to 18 mm and 19 to 23 mm), so the printer changes filament mid-print and builds a prime tower. If that is too much waste, print `stl/tray.stl` alone in one colour: the lettering shows as recesses.
 
 The menu wording may differ between Bambu Studio versions. The parts are split exactly along the label edges, so they don't overlap.
 
