@@ -6,6 +6,10 @@ tscircuit PCB project: a 74 x 62 mm, 4-layer board that turns a passive speaker 
 - `PROJECT_NOTES.md`: architecture, decisions and the reasons for them, JLCPCB order status, simulations, open items. Read it before suggesting design changes, and update it when a decision changes.
 - `index.circuit.tsx`: the design, which is the source of truth. Helpers are in `lib/` and the real part footprints and 3D models are in `imports/`.
 
+## Other parts of the project
+- `esphome/jarvis-speaker.yaml`: firmware for this board (needs ESPHome 2026.11 or newer). Validate with `esphome config` after edits. Pin numbers must match `index.circuit.tsx`.
+- `enclosure/enclosure.py`: CadQuery model of the case. Run `python enclosure.py` after changing it, and regenerate `keepout.json` if the board layout moves parts. Keep the fit check clear.
+
 ## Working rules
 - Run `npm run typecheck` and a `tsci build` after design changes. Report shorts, placement and netlist errors.
 - Do not change the PBTL output pairing, the I2C address (0x4C) or the PDN pull-down without checking the TAS5825M datasheet (`cad/tas5825m.pdf`, local only and not in git).

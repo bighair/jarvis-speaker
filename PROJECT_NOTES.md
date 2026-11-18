@@ -1,6 +1,6 @@
 # Jarvis Speaker: project notes
 
-Rebuilt from the Kiro session "Smart speaker board: legends, schematic, 3D" (Nov 12 to Nov 16, 2026, 45 prompts), stored under the old folder name `smart-speaker-adapter`. These notes record decisions and status. The code in `index.circuit.tsx` is the source of truth.
+Rebuilt from the Kiro session "Smart speaker board: legends, schematic, 3D" (Nov 12 to Nov 16, 2026, 45 prompts), stored under the old folder name `smart-speaker-adapter`. These notes record decisions and status, and have since been extended with the ESPHome firmware and the enclosure work. The code in `index.circuit.tsx` is the source of truth for the board, `esphome/jarvis-speaker.yaml` for the firmware and `enclosure/enclosure.py` for the case.
 
 ## Goal and requirements
 - Board that turns a passive speaker into a smart speaker for Home Assistant.
@@ -15,7 +15,7 @@ Rebuilt from the Kiro session "Smart speaker board: legends, schematic, 3D" (Nov
 - TAS5825M in mono PBTL mode -> 10 uH + 0.68 uF LC filter (SRP7050TA-100M inductors, C2041441) -> speaker terminal.
 - Monitoring: PVDD voltage on IO4, speaker DC-detect dividers on IO5 (blocks amp enable if 24 V is wired to the speaker terminal).
 - No microphone or action button on this revision, by decision (review item 5, option C). Voice input is handled by a separate solution. The BOOT button is the only user button.
-- Board: 74 x 62 mm, 4 layers, 4 mm corner radius. Two non-plated M3 mounting holes with copper kept clear.
+- Board: 74 x 62 mm, 4 layers, 4 mm corner radius. Four non-plated M3 mounting holes (3.2 mm at X +/-33, Y +/-27) with copper kept clear.
 - Main file `index.circuit.tsx`. Helpers: `lib/strokeText` (silkscreen text with a 0.16 mm stroke), `lib/systemDiagram` (System tab diagram). Real JLCPCB/EasyEDA parts are in `imports/`.
 
 ## Decisions and why
@@ -58,21 +58,25 @@ Rebuilt from the Kiro session "Smart speaker board: legends, schematic, 3D" (Nov
 
 ## Open items and risks
 - Prior art: a jumper-wire bench prototype (ESP32 dev board, Adafruit DAC board, DollaTek DC 12-24 V TPA3116D2 100 W mono amp board from Amazon) drove two 8 ohm speakers at 24 V. This custom board (v1.0, TAS5825M) has not been received or tested, and the schematic has had no independent review. The prototype amp is a TPA3116D2, not the TAS5825M. Both are Class-D on 24 V, but the gain, volume control and idle current differ, so measure v1.0 before trusting the prototype's current figure. Re-check the PBTL wiring, PDN timing and the unfitted-part options on first power-up.
-- ESPHome needs a TAS5825M driver config. Firmware must wait at least 5 ms between PDN high and I2S clocks starting. Check with a scope on PDN and LRCLK.
+- Firmware has never run on the board. The `tas58xx` component sequences PDN for you, but the amp needs at least 5 ms between PDN high and the I2S clocks starting. Check with a scope on PDN and LRCLK. Also check the first-boot behaviour of the WiFi LED, the speaker-terminal voltage check and the amp deep sleep.
+- Enclosure has not been printed since the clip-together redesign. Print `board_dummy.stl` and the tray first, then the lid (see the enclosure section).
 - Buck PFM versus forced-PWM question is still open (noted in the code next to U_BUCK).
 - The KiCad export still carries the old part numbers in its fields. Re-export if you want them updated.
 - 14 cosmetic silkscreen overlaps remain in KiCad DRC (between stock outlines).
 - Five long track segments appear after the last re-route (the T37 reply was cut off, so check this one in the 3D and PCB views).
 
 ## Enclosure (`enclosure/`)
-- Second design, clip-together, printed once in its first (screw) form. CadQuery source `enclosure/enclosure.py`, STL and STEP files, previews and a README with print settings. FDM (PETG) on the Bambu X1C. The resin printer is not suited to the snap arms and posts.
-- Tray (floor, walls, board posts with locating pins, rounded mounting ears) stays on the speaker. The lid is a flat plate with six in-plane spring arms that snap into wall windows. Size 78.7 x 66.7 x 23.9 mm plus ears.
-- RST and BOOT are flexible tongues in the lid with plungers, free end radius 2.0 mm. Labels, all recessed: SPEAKER, POWER IN, +/- and USB on the tray walls, +/- by the WAGO buttons and RST/BOOT names with arrows on the lid, and lightning-bolt and WiFi icons side by side on the left wall at lid-plate height, centred on the LEDs. The lettering is recessed and also exported as flush inlay parts (`lid_print_inlay.stl`, `tray_inlay.stl`) that you load with the body as a multi-part object in Bambu Studio for two-colour printing. LED light blocks, vent slots over the amp, USB-C window, wire window per WAGO terminal, roof windows over the WAGO push buttons.
-- WAGO orientation: in `cad/235-402_331-000.step` the wire holes are on the +x face, 7.1 mm from the pin centre. The fit-check boxes and `board_dummy.stl` first had that axis backwards (holes facing into the board). Fixed: the wire face now sits flush with the board edge at Y=-31, and the push buttons span Y -26.4 to -22.4, so the lid button windows are centred on Y=-24.4.
-- Two pillars under the WAGO terminals (one each) support the board. Edges filleted 1.2 mm at the bottom and 1.0 mm at the top.
-- `stl/board_dummy.stl` is a printable fit-check model of the board: PCB slab, parts as boxes, real WAGO terminals, no underside pins.
-- Fit check (conservative bounding boxes): clear. Not printed in this form yet, so the snap strength, tongue stiffness and clearances are untested.
-- Open: lower stepped roof (needs supports), strain relief, lid labels, mounting design beyond the ears.
+- **Status:** version 1 (screw-together) was printed and reviewed. Version 2 (clip-together) is designed, fit-checked and committed but not printed yet, so the snap strength, tongue stiffness and clearances are untested. CadQuery source `enclosure/enclosure.py` (`pip install cadquery`), STL and STEP files, previews and a README with print settings. FDM (PETG) on the Bambu X1C. The resin printer is not suited to the snap arms and posts.
+- **Design:** two parts, 78.7 x 66.7 x 23.9 mm plus ears.
+  - Tray: floor, four walls, four board posts with 3 mm locating pins, rounded mounting ears (3.5 mm corner radius). It stays on the speaker. Bottom edge filleted 1.2 mm, top edge 0.9 mm, 0.4 mm lead-in chamfer inside the rim. The rim must keep a flat top: fillet plus chamfer have to stay well under the 2.0 mm wall (version 2's first cut made a knife edge).
+  - Lid: a flat plate that drops in 2.2 mm below the rim and snaps in with six in-plane spring arms (12 mm) that hook into wall windows. The front arm is mirrored so its window sits between the SPEAKER and POWER IN lettering. Posts under the plate press the board onto the tray posts.
+  - RST and BOOT are flexible tongues in the lid (1.0 mm thick, 2.0 mm corner radius) with plungers. LED light blocks, three vent slots over the amp, USB-C window, one wire window per WAGO terminal, roof windows over the four WAGO push buttons (centred on Y -24.4).
+  - Two pillars under the WAGO terminals stop the board flexing when a button is pressed.
+- **Labels:** all recessed, with flush inlay parts for a second colour. Tray (0.8 mm deep): SPEAKER, POWER IN, +/- signs, USB, and the lightning-bolt and WiFi icons side by side on the left wall at lid-plate height, centred on the LEDs. Lid (0.4 mm deep): +/- by the WAGO buttons and RST/BOOT names with arrows. In Bambu Studio, import the body and its inlay together as one multi-part object (`tray.stl` + `tray_inlay.stl`, `lid_print.stl` + `lid_print_inlay.stl`) and give the inlay the second filament. Not tested in Bambu Studio.
+- **Board fit model:** `stl/board_dummy.stl` is the PCB slab with the parts as boxes and the real WAGO terminals, no underside pins. Print it first.
+- **Fit check:** `enclosure.py` tests component bounding boxes (`keepout.json`, generated from `tsci export -f glb`) against both parts. Currently clear. Regenerate `keepout.json` if the board layout changes.
+- **WAGO orientation:** in `cad/235-402_331-000.step` the wire holes are on the +x face, 7.1 mm from the pin centre. Mapping the wrong way round put the holes facing into the board in the first dummy. It is now fixed: the wire face sits flush with the board edge at Y -31 and the push buttons span Y -26.4 to -22.4.
+- **Open:** lower stepped roof (needs supports), strain relief for the wires, mounting method beyond the two ears, names for RST/BOOT on the lid are beside the tongues rather than on them, and the LED icons are 1 to 1.6 mm off their LED's exact position because the LEDs are only 2.5 mm apart.
 
 ## Firmware (`esphome/jarvis-speaker.yaml`)
 - Written for this board, not adapted from the prototype's PCM5122 setup. Needs ESPHome 2026.11 or newer. Validated with `esphome config` and a full compile on 2026.11.0b3 (about 1.4 MB firmware). It has not run on hardware.
@@ -88,10 +92,15 @@ Rebuilt from the Kiro session "Smart speaker board: legends, schematic, 3D" (Nov
 - The board has no spare GPIOs broken out, so extra inputs and outputs need a revision.
 - Prototype fallback AP password was in the old YAML. It is now `fallback_ap_password` in secrets. Change the old one if the device is still in use.
 
+## Tooling
+- tscircuit: `npm install -g tscircuit` for the `tsci` command. `tsci dev` for the browser view, `tsci build` to check the board.
+- ESPHome 2026.11 or newer (beta at the time of writing) for the `tas58xx` switch, select and `fault_output` options. Copy `esphome/jarvis-speaker.yaml` to your ESPHome Builder folder and fill in `esphome/secrets.example.yaml`.
+- CadQuery for the enclosure (`python enclosure/enclosure.py`). The model uses `board.glb` exported from the design for the component heights.
+
 ## Repository and publishing
 - **GitHub:** `https://github.com/bighair/jarvis-speaker` (branch `main`). Commits are authored as `bighair <mjobobs@gmail.com>`. Pushing needs a personal access token as the password, or SSH. Visibility is set on GitHub (Settings, General, Danger Zone).
-- **Tracked in git:** the design, `imports/`, `lib/`, `analog-simulations/`, `colours/`, `cad/` (WAGO files only), `README.md`, `PROJECT_NOTES.md` and `.kiro/steering/project.md`.
-- **Not tracked (`.gitignore`):** `export/`, `production/`, `cad/tas5825m.pdf`, `.agents/`, `.claude/`, `dist/`, `node_modules/`, `.tscircuit/`.
+- **Tracked in git:** the design, `imports/`, `lib/`, `analog-simulations/`, `colours/`, `esphome/`, `enclosure/` (source, STL, STEP, previews), `cad/` (WAGO files only), `README.md`, `PROJECT_NOTES.md` and `.kiro/steering/project.md`.
+- **Not tracked (`.gitignore`):** `export/`, `production/`, `cad/tas5825m.pdf`, `esphome/secrets.yaml`, `.agents/`, `.claude/`, `dist/`, `node_modules/`, `.tscircuit/`.
 - **tscircuit package:** `jarvis-speaker`, currently version 1.0.1. The package page description comes from `package.json` on `tsci push`.
 - **Publishing workflow:**
   1. Move `export/`, `production/` and `cad/tas5825m.pdf` to `~/Kiro_Projects/jarvis-speaker-private/`, because `tsci push` ignores `.gitignore` and would upload them.
