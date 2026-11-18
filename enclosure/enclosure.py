@@ -1,9 +1,9 @@
-"""Parametric 3D-printable enclosure for the Jarvis Speaker board (second design).
+"""Parametric 3D-printable enclosure for the Jarvis Speaker board (third design).
 
 Two parts that clip together, no screws:
   tray  floor, four walls, board posts with locating pins, mounting ears.
         Prints floor-down, no supports. Stays on the speaker.
-  lid   a flat roof plate that drops into the tray and snaps in. Six in-plane
+  lid   a flat roof plate that drops into the tray, flush with the rim, and snaps in. Six in-plane
         spring arms with barbs hook into windows in the tray walls. The RST and
         BOOT buttons are flexible tongues in the plate with a plunger underneath.
         Prints roof-down, no supports.
@@ -29,23 +29,26 @@ ROOT = os.path.dirname(HERE)
 BOARD_W, BOARD_H, BOARD_R, BOARD_T = 74.0, 62.0, 4.0, 1.6
 HOLES = [(-33, 27), (33, 27), (-33, -27), (33, -27)]   # M3 mounting holes, 3.2 mm
 HOLE_D = 3.2
+DUMMY_HOLE_COMP = 0.3  # board_dummy.stl holes are drawn this much larger, because printed holes come out
+                       # about 0.2 to 0.3 mm small. Printed, they should measure about 3.2 mm.
 
 CLEAR = 0.35          # gap between the board edge and the inside of the wall
-WALL = 2.0
+WALL = 2.4
 FLOOR = 2.4           # tray floor thickness
 STANDOFF = 4.4        # board underside to tray floor (WAGO pins stick out 3.6 mm)
 ROOF_GAP = 10.9       # board top to roof underside (bulk caps are 10.05 mm tall)
-ROOF_T = 2.4
-BEZEL = 2.2           # wall rises this far above the roof plate
+ROOF_T = 3.2          # thick enough to leave 1.3 mm of wall above the snap windows
+BEZEL = 0.0           # lid is flush with the top of the walls
 
 FILLET_BOTTOM = 1.2   # rounding of the bottom outer edge
-FILLET_TOP = 0.9      # rounding of the top outer edge of the walls
-LEAD_IN = 0.4         # 45 degree chamfer on the inside top edge of the walls (wall is 2.0, so
-                      # FILLET_TOP + LEAD_IN must stay well under 2.0 or the rim becomes a knife edge)
-LID_CHAMFER = 0.5     # chamfer on the visible top edge of the lid plate
+FILLET_TOP = 1.7      # rounding of the top outer edge of the walls (the pronounced bevel)
+LEAD_IN = 0.3         # 45 degree chamfer on the inside top edge of the walls. The wall is 2.4, so
+                      # FILLET_TOP + LEAD_IN must stay well under 2.4 or the rim becomes a knife edge
+LID_CHAMFER = 0.3     # chamfer on the visible top edge of the lid plate
 
 POST_D = 7.6          # tray posts
-PIN_D = 3.0           # locating pins through the board holes
+PIN_D = 2.7           # locating pins through the 3.2 mm board holes. FDM pins print slightly fat and
+                      # holes print slightly small, so 3.0 was too tight.
 PIN_ABOVE = 0.5       # pin height above the board top
 LID_POST_D = 5.6      # lid posts. R_QG sits 3.2 mm from the bottom-right hole.
 LID_POST_GAP = 0.1    # lid post to board top
@@ -55,15 +58,24 @@ LID_POST_BORE_D, LID_POST_BORE_H = 3.6, 1.2
 WAGO_Y_CENTRE = -23.9
 WAGO_BUTTONS = {"J_SPK": (-22.5, -17.5), "J_PWR": (10.5, 15.5)}   # button X centres
 WAGO_BUTTON_Y = -24.4          # button centre along Y (buttons span Y -26.4 to -22.4)
-WAGO_BUTTON_WIN = (5.3, 5.0)   # roof window around each push button (X, Y)
-WAGO_WIRE_WIN_W = 12.6         # wire window in the front wall, per terminal
-WAGO_WIRE_WIN_H = 9.8          # above the board top surface
+WAGO_BTN_DX = -0.1             # the real buttons sit 0.1 mm to the left of the pole centres (STEP model)
+WAGO_BUTTON_WIN = (5.6, 5.4)   # roof window around each push button (X, Y). Buttons are 4.3 x 4.0.
 WAGO_PILLAR_D = 2.6            # pillar under each terminal, stops the board flexing
+# Wire entries, read from the STEP model: two 4.0 wide x 4.2 tall holes, centres at STEP z = 7.2 and 2.2
+# (X = pole mid + 5.5 - z), 3.35 to 7.55 mm above the board. The front wall window only needs to show those.
+WAGO_HOLE_Z = (7.2, 2.2)
+WAGO_HOLE_W = 4.0
+WAGO_HOLE_H0, WAGO_HOLE_H1 = 3.35, 7.55
+WAGO_WIN_MARGIN = 0.6          # window margin round the holes
 
-# USB-C receptacle on the left edge (centre Y, height centre above the board top)
-USB_Y, USB_Z = 7.0, 1.2
-USB_WIN_W, USB_WIN_H = 13.0, 7.0   # room for a plug overmould
-
+# USB-C receptacle on the left edge. Front face measured from the board model:
+# Y 2.53 to 11.47 (8.94 wide), 0.05 to 3.25 mm above the board, receptacle face at X -36.55.
+USB_Y, USB_Z = 7.0, 1.65       # centre Y, centre height above the board top
+USB_SOCKET = (9.4, 3.8)        # opening in the inner plate: just big enough to show the socket (8.94 x 3.2)
+USB_PLUG = (12.0, 6.5)         # pocket for the plug overmould (width, height). Set to your cable.
+USB_POCKET_BOTTOM = -37.13     # inner face of the pocket (the plug overmould stops here)
+USB_PLATE_BACK = -36.68        # back of the plate, 0.13 mm in front of the receptacle at -36.55
+USB_PLATE_MARGIN = 1.2         # plate ring round the pocket
 # LEDs and RST/BOOT buttons
 LEDS = [(-33.0, -16.0), (-33.0, -18.5)]        # LED_PWR, LED_WIFI (0603)
 LED_BLOCK = (-35.0, -20.1, -31.0, -14.4)        # light block X0,Y0,X1,Y1
@@ -81,14 +93,16 @@ PLUNGER_GAP = 0.4                               # plunger to switch at rest
 
 # Labels
 LABEL_DEPTH_WALL = 0.8  # tray wall lettering: recess depth, filled flush by the inlay part
-LABEL_ENGRAVE = 0.4     # engraved text on the lid top
+LABEL_ENGRAVE = 0.4     # engraved text on the lid top. Use 0.08 or 0.1 mm layers so this is whole layers.
+LABEL_Z_FRONT = 19.2    # front wall text height (centre). Text must end below the top bevel.
+LABEL_SIZE_FRONT = 3.4
 SIGN_LEN, SIGN_T = 3.4, 0.9    # length and stroke of the + and - signs on the front wall
 LID_SIGN_LEN, LID_SIGN_T = 3.0, 0.9
-# Raised icons on the left wall, side by side at the height of the lid plate (Z 19.3 to 21.7).
+# Icons on the left wall, side by side just under the top bevel (the bevel starts at Z_W - FILLET_TOP).
 # Viewed from outside the wall, right is -Y, so power is on the left and WiFi on the right, the same
 # order as the LEDs. The pair is centred on the two LEDs (Y -17.25). Values are (Y centre, Z centre).
-WALL_ICON_POWER = (-14.4, 19.5)
-WALL_ICON_WIFI = (-19.5, 19.5)
+WALL_ICON_POWER = (-14.4, 17.8)
+WALL_ICON_WIFI = (-19.5, 17.8)
 BOLT_PTS = [(0.9, 2.4), (0.1, 1.15), (0.7, 1.15), (0.5, 0.0), (1.5, 1.45), (0.9, 1.45), (1.3, 2.4)]
 BOLT_SCALE = 1.9                # bolt is 1.6 x 2.4 at 1.0
 WIFI_DOT_R = 0.55
@@ -106,14 +120,14 @@ VENT_W, VENT_L = 1.2, 8.0
 # (side, position along the side, mirrored). Mirrored puts the barb at the other end of the arm.
 SNAPS = [("top", -15, False), ("top", 15, False), ("right", 12, False), ("right", -16, False),
          ("bottom", -6.45, True), ("left", 18, False)]
-PLATE_GAP = 0.15      # lid plate edge to the wall
+PLATE_GAP = 0.25      # lid plate edge to the wall (printed plates come out fat, so not tighter)
 SNAP_L = 12.0         # spring arm length
-SNAP_AW = 2.0         # spring arm width (in the plate plane)
+SNAP_AW = 1.8         # spring arm width (in the plate plane). Plate is thicker now, so narrower.
 SNAP_SW = 1.4         # slot beside the arm
 BARB = 0.9            # barb height beyond the plate edge
 BARB_LEN = 5.0
 SNAP_WIN_LEN = 8.5
-SNAP_WIN_TOP = 2.2    # window top above the plate underside. Lower = firmer hold.
+SNAP_WIN_TOP = 1.9    # window top above the plate underside. Lower = firmer hold.
 
 EARS = True
 EAR_LEN, EAR_W, EAR_HOLE_D, EAR_Y = 10.0, 12.0, 4.4, 0.0
@@ -164,6 +178,17 @@ def sign(kind, cx, cz, length, thick, y_face, y_out):
     return bar
 
 
+def wago_hole_xs(xmid):
+    """X centres of the two wire entries of a terminal whose pole mid-point is xmid."""
+    return xmid + 5.5 - WAGO_HOLE_Z[0], xmid + 5.5 - WAGO_HOLE_Z[1]
+
+
+def yz_prism(yc, zc, w, h, x0, x1, r):
+    """Rounded rectangle w (along Y) by h (along Z) centred at (yc, zc), extruded from x0 to x1."""
+    return (cq.Workplane("YZ").workplane(offset=x0).center(yc, zc).rect(w, h)
+            .extrude(x1 - x0).edges("|X").fillet(r))
+
+
 def snap_frame(side, pos):
     """Rotation about Z and the plate-edge point for a snap arm."""
     return {"top": (0, (pos, PH / 2)), "bottom": (180, (pos, -PH / 2)),
@@ -192,7 +217,7 @@ def snap_local_slot():
 def snap_local_barb():
     u0, u1 = snap_barb_u() - BARB_LEN / 2, snap_barb_u() + BARB_LEN / 2
     z0 = Z_ROOF_IN
-    pts = [(-0.6, z0), (0, z0), (BARB, z0 + 1.2), (BARB, z0 + 1.4), (0, z0 + 2.3), (-0.6, z0 + 2.3)]
+    pts = [(-0.6, z0), (0, z0), (BARB, z0 + 1.0), (BARB, z0 + 1.2), (0, z0 + 1.85), (-0.6, z0 + 1.85)]
     return cq.Workplane("YZ").workplane(offset=u0).polyline(pts).close().extrude(u1 - u0)
 
 
@@ -227,19 +252,19 @@ def tray_label_shapes(extra=0.0):
         nonlocal out
         out = shape if out is None else out.union(shape)
 
-    # front wall (faces -Y): SPEAKER / POWER IN above the windows, + and - below them
+    # front wall (faces -Y): SPEAKER / POWER IN above the windows, + and - under their wire entries
     for name, cap in (("J_SPK", "SPEAKER"), ("J_PWR", "POWER IN")):
         xa, xb = WAGO_BUTTONS[name]
-        xc = (xa + xb) / 2 + 0.15
-        pl = cq.Plane(origin=(xc, y_wall + d, 21.0), xDir=(1, 0, 0), normal=(0, -1, 0))
-        add(cq.Workplane(pl).text(cap, 3.6, h, kind="bold", halign="center", valign="center"))
-        for kind, bx in (("+", xa), ("-", xb)):
+        h1, h2 = wago_hole_xs((xa + xb) / 2)
+        pl = cq.Plane(origin=((h1 + h2) / 2, y_wall + d, LABEL_Z_FRONT), xDir=(1, 0, 0), normal=(0, -1, 0))
+        add(cq.Workplane(pl).text(cap, LABEL_SIZE_FRONT, h, kind="bold", halign="center", valign="center"))
+        for kind, bx in (("+", h1), ("-", h2)):
             add(sign(kind, bx, 4.6, SIGN_LEN, SIGN_T, y_wall + d, y_wall - extra))
 
     # left wall (faces -X): USB, then the power and WiFi icons
     def left(y, z):
         return cq.Plane(origin=(x_wall + d, y, z), xDir=(0, -1, 0), normal=(-1, 0, 0))
-    add(cq.Workplane(left(USB_Y, 16.0)).text("USB", 4.5, h, kind="bold", halign="center", valign="center"))
+    add(cq.Workplane(left(USB_Y, 16.6)).text("USB", 4.5, h, kind="bold", halign="center", valign="center"))
     y, z = WALL_ICON_POWER
     add(cq.Workplane(left(y, z))
         .polyline([((px - 0.8) * BOLT_SCALE, (py - 1.2) * BOLT_SCALE) for px, py in BOLT_PTS]).close().extrude(h))
@@ -285,15 +310,26 @@ def build_tray():
     for name, (xa, xb) in WAGO_BUTTONS.items():
         tray = tray.union(cyl((xa + xb) / 2, WAGO_Y_CENTRE, WAGO_PILLAR_D, FLOOR - 0.01, Z_BOARD_BOT))
 
-    # window per WAGO terminal in the front wall
+    # one window per WAGO terminal in the front wall, just big enough to show the two wire entries
     y_front = -(OUT_H / 2) - 1
     for name, (xa, xb) in WAGO_BUTTONS.items():
-        xc = (xa + xb) / 2 + 0.15
-        tray = tray.cut(box(xc - WAGO_WIRE_WIN_W / 2, y_front, Z_BOARD_TOP,
-                            xc + WAGO_WIRE_WIN_W / 2, -(IN_H / 2) + 0.5, Z_BOARD_TOP + WAGO_WIRE_WIN_H))
-    # USB-C window in the left wall
-    tray = tray.cut(box(-(OUT_W / 2) - 1, USB_Y - USB_WIN_W / 2, Z_BOARD_TOP + USB_Z - USB_WIN_H / 2,
-                        -(IN_W / 2) + 0.5, USB_Y + USB_WIN_W / 2, Z_BOARD_TOP + USB_Z + USB_WIN_H / 2))
+        h1, h2 = wago_hole_xs((xa + xb) / 2)
+        x0 = min(h1, h2) - WAGO_HOLE_W / 2 - WAGO_WIN_MARGIN
+        x1 = max(h1, h2) + WAGO_HOLE_W / 2 + WAGO_WIN_MARGIN
+        tray = tray.cut(box(x0, y_front, Z_BOARD_TOP + WAGO_HOLE_H0 - WAGO_WIN_MARGIN,
+                            x1, -(IN_H / 2) + 0.5, Z_BOARD_TOP + WAGO_HOLE_H1 + WAGO_WIN_MARGIN))
+
+    # USB-C: a pocket in the left wall that takes the plug overmould, closed off at the bottom by a thin
+    # plate with a socket-sized opening. The overmould stops against the plate, the plug shell goes through.
+    zc = Z_BOARD_TOP + USB_Z
+    pw, ph = USB_PLUG
+    collar = yz_prism(USB_Y, zc, pw + 2 * USB_PLATE_MARGIN, ph + 2 * USB_PLATE_MARGIN,
+                      -OUT_W / 2 + 1.0, USB_PLATE_BACK, 2.0)
+    collar = collar.intersect(box(-60, -60, Z_BOARD_TOP + 0.05, 0, 60, 60))     # clear of the board edge
+    tray = tray.union(collar)
+    tray = tray.cut(yz_prism(USB_Y, zc, pw, ph, -OUT_W / 2 - 1, USB_POCKET_BOTTOM, 1.5))
+    tray = tray.cut(yz_prism(USB_Y, zc, USB_SOCKET[0], USB_SOCKET[1], USB_POCKET_BOTTOM - 0.5,
+                             USB_PLATE_BACK + 0.5, 1.5))
     # snap windows
     for side, pos, mirror in SNAPS:
         tray = tray.cut(to_world(snap_local_window(), side, pos, mirror))
@@ -365,12 +401,17 @@ def build_lid():
         lid = lid.cut(outer.cut(tongue))
         lid = lid.union(cyl(x, y, PLUNGER_D, z_plunger_bot, z_tongue_bot + 0.01))
 
-    # WAGO push-button windows
+    # WAGO push-button windows, centred on the real buttons
     for name, (xa, xb) in WAGO_BUTTONS.items():
         for bx in (xa, xb):
             wx, wy = WAGO_BUTTON_WIN
-            lid = lid.cut(box(bx - wx / 2, WAGO_BUTTON_Y - wy / 2, Z_ROOF_IN - 0.5,
-                              bx + wx / 2, WAGO_BUTTON_Y + wy / 2, Z_TOP + 1))
+            cx = bx + WAGO_BTN_DX
+            lid = lid.cut(box(cx - wx / 2, WAGO_BUTTON_Y - wy / 2, Z_ROOF_IN - 0.5,
+                              cx + wx / 2, WAGO_BUTTON_Y + wy / 2, Z_TOP + 1))
+
+    # pry notch in the middle of the top edge: the lid is flush, so this is where a fingernail or a
+    # small screwdriver goes in to lift it
+    lid = lid.cut(box(-4.0, PH / 2 - 1.6, Z_TOP - 1.4, 4.0, PH / 2 + 1.0, Z_TOP + 1))
 
     # vent slots over the amplifier
     for x, y in VENT_SLOTS:
@@ -411,7 +452,7 @@ def build_board_dummy(min_height=1.0):
         comps = json.load(f)["components"]
     dummy = rrect(BOARD_W, BOARD_H, BOARD_R, 0, BOARD_T)
     for x, y in HOLES:
-        dummy = dummy.cut(cyl(x, y, HOLE_D, -1, BOARD_T + 1))
+        dummy = dummy.cut(cyl(x, y, HOLE_D + DUMMY_HOLE_COMP, -1, BOARD_T + 1))
     for name, (x0, y0, h0, x1, y1, h1) in comps.items():
         if h1 >= min_height and h1 > 0:
             dummy = dummy.union(box(x0, y0, BOARD_T - 0.01, x1, y1, BOARD_T + h1))
@@ -433,10 +474,18 @@ def keepout_solids():
         xm = (xa + xb) / 2
         solids[name + "_body"] = box(xm - 5.5, -31.0, Z_BOARD_TOP, xm + 5.5, -18.4, Z_BOARD_TOP + 9.1)
         for bx in (xa, xb):
-            solids[f"{name}_button_{bx}"] = box(bx - 2.15, -26.4, Z_BOARD_TOP + 9.1, bx + 2.15, -22.4, Z_BOARD_TOP + 15.5)
+            cx = bx + WAGO_BTN_DX
+            solids[f"{name}_button_{bx}"] = box(cx - 2.15, -26.4, Z_BOARD_TOP + 9.1, cx + 2.15, -22.4, Z_BOARD_TOP + 15.5)
+        for i, hx in enumerate(wago_hole_xs(xm)):      # wire corridors must stay open through the wall
+            solids[f"{name}_wire_entry_{i}"] = box(hx - WAGO_HOLE_W / 2, -31.2 - WALL - 2, Z_BOARD_TOP + WAGO_HOLE_H0,
+                                                   hx + WAGO_HOLE_W / 2, -31.0, Z_BOARD_TOP + WAGO_HOLE_H1)
         for px in (xa, xb):
             for py in (WAGO_Y_CENTRE - 2.5, WAGO_Y_CENTRE + 2.5):
                 solids[f"{name}_pin_{px}_{py}"] = box(px - 0.6, py - 0.6, Z_BOARD_BOT - 3.6, px + 0.6, py + 0.6, Z_BOARD_BOT)
+    # USB-C: the plug shell and overmould must pass the wall and pocket, then the plate opening
+    zc = Z_BOARD_TOP + USB_Z
+    solids["usb_plug_shell"] = box(-OUT_W / 2 - 3, USB_Y - 4.125, zc - 1.2, -36.4, USB_Y + 4.125, zc + 1.2)
+    solids["usb_receptacle_face"] = box(-36.55, 2.53, Z_BOARD_TOP + 0.05, -36.0, 11.47, Z_BOARD_TOP + 3.25)
     return solids
 
 
