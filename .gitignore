@@ -43,3 +43,4 @@ cad/tas5825m.pdf
 esphome/secrets.yaml
 esphome/.esphome/
 __pycache__/
+__snapshots__/
