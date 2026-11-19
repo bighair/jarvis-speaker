@@ -26,7 +26,7 @@ Two-part case for the 74 x 62 mm board. Parametric CadQuery source: `enclosure.p
 - **Pillars under the base:** two small pillars sit under the centre of each WAGO terminal. They hold the board up so pressing a WAGO button doesn't flex it.
 
 ## Print notes
-- PETG on the X1C. With the 0.2 mm nozzle use 0.08 or 0.1 mm layers, so the 0.4 mm lid lettering and the 0.8 mm wall lettering are whole layers. 4 walls. PLA is too brittle for the snap arms.
+- PETG on the X1C. With the 0.2 mm nozzle use 0.1 mm layers (Bambu Studio's Standard process preset with the layer height changed from 0.08 to 0.1 mm; the first full plate, including the board dummy and the tray inlay, sliced to about 16.3 h). The 0.4 mm lid lettering and the 0.8 mm wall lettering are then whole layers. Avoid 0.12 mm, which doesn't divide 0.4 mm. 4 walls. PLA is too brittle for the snap arms.
 - The spring arms and tongues lie in the plate plane, so they flex along the layer lines, which is the strong direction.
 - **Fit of printed holes and pins:** FDM prints holes about 0.2 to 0.3 mm small and pins slightly fat, so the first 3.0 mm pins did not go into the 3.2 mm dummy holes. The pins are now 2.7 mm. The dummy's holes are drawn 0.3 mm bigger (`DUMMY_HOLE_COMP`) so that printed they come out near 3.2 mm. With the 0.2 mm nozzle the compensation may be a little much. Measure the printed pin and hole with calipers and tell me, and I'll adjust.
 - Clearances: board to wall 0.35 mm (`CLEAR`), lid plate to wall 0.25 mm (`PLATE_GAP`). If the lid is tight, raise `PLATE_GAP`. If it is loose or rattles, lower `SNAP_WIN_TOP` for a firmer hold.
@@ -43,7 +43,7 @@ The lettering is a separate part, so you don't need the paint tool.
 1. File > Import and select `stl/lid_print.stl` and `stl/lid_print_inlay.stl` together.
 2. When Bambu Studio asks whether to load them as one object with multiple parts, say yes. Don't move either part, they already line up.
 3. In the object list, click the `lid_print_inlay` part and set its filament to the lettering colour. Leave `lid_print` on the main colour.
-4. Use 0.2 mm layers (the inlay is two layers thick). The lettering ends up on the first layers against the bed, so it prints on solid plastic and comes out flat and sharp.
+4. Use 0.1 mm layers (the inlay is four layers thick). The lettering ends up on the first layers against the bed, so it prints on solid plastic and comes out flat and sharp.
 
 **Tray (lettering on the walls):** import `stl/tray.stl` and `stl/tray_inlay.stl` the same way and give `tray_inlay` the second filament. The inlay is flush with the wall face and fills the recesses exactly. The lettering sits at three heights on the walls (about 3 to 6 mm, 14 to 21 mm and 16 to 20 mm), so the printer changes filament mid-print and builds a prime tower. If that is too much waste, print `stl/tray.stl` alone in one colour: the lettering shows as recesses.
 
