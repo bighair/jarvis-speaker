@@ -49,7 +49,8 @@ ROOF_GAP = 10.9       # board top to roof underside (bulk caps are 10.05 mm tall
 ROOF_T = 2.4          # cover roof thickness
 
 FILLET_BOTTOM = 1.2   # rounding of the tray's bottom outer edge
-FILLET_TOP = 1.7      # rounding of the cover's top outer edge
+FILLET_TOP = 2.4      # rounding of the cover's top outer edge. 2.4 is the roof and wall thickness, so the
+                      # curve runs from the roof's flat top right down to where the wall goes straight.
 SEAM_CHAMFER = 0.5    # chamfer on both sides of the tray/cover joint, so the seam reads as a neat V line
 COVER_LEAD_IN = 0.4   # chamfer on the inside bottom edge of the cover walls, rides the cover over the barbs
 
