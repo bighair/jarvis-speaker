@@ -19,13 +19,17 @@ the component side, the same as index.circuit.tsx. Enclosure Z runs from the und
 Run:  python enclosure.py             builds ./stl and ./step, runs the fit check
       python enclosure.py --no-check  skips the fit check
       python enclosure.py --show      also sends the parts to a running OCP CAD Viewer (see README)
-Needs:  pip install cadquery   (and ocp_viewer for --show)
+Needs:  pip install cadquery shapely   (and ocp_viewer for --show)
 """
 import json
 import os
+import re
 import sys
 
 import cadquery as cq
+from shapely.geometry import LineString
+from shapely.ops import unary_union
+from shapely import affinity
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -65,7 +69,20 @@ WAGO_Y_CENTRE = -23.9
 WAGO_BUTTONS = {"J_SPK": (-22.5, -17.5), "J_PWR": (10.5, 15.5)}   # button X centres
 WAGO_BUTTON_Y = -24.4          # button centre along Y (buttons span Y -26.4 to -22.4)
 WAGO_BTN_DX = -0.1             # the real buttons sit 0.1 mm to the left of the pole centres (STEP model)
-WAGO_BUTTON_WIN = (5.6, 5.4)   # roof window around each push button (X, Y). Buttons are 4.3 x 4.0.
+# The push button, measured from the WAGO STEP model (heights above the board top): a narrow stem
+# (2.1 in X, Y -25.3 to -22.04) from the body top at 9.1 to 13.85, then a flared cap 4.3 in X by 5.0 in Y
+# (Y -26.9 to -21.9, centred on Y -24.4) from 13.85 to 15.5. The roof is 10.9 to 13.3 above the board, so in
+# the finished cover the cap sits 0.55 mm above the roof, but on the way down it has to pass through the
+# window. (Earlier versions assumed a plain 4.3 x 4.0 button, which is why the window was too tight in Y.)
+BTN_STEM_X = 2.1
+BTN_STEM_Y = (-25.3, -22.04)
+BTN_CAP = (4.3, 5.0)
+BTN_CAP_Z = (13.85, 15.5)
+BTN_BODY_TOP = 9.1
+BTN_WIN_CLEAR = 0.8            # per side round the cap: 0.15 for printed holes coming out small, 0.5 for the board
+                               # sitting off-centre on its pins and the cover on its tabs, 0.15 spare
+BTN_SHIFT = 0.5                # board-to-cover shift the fit check tests, in X and Y
+WAGO_BUTTON_WIN = (BTN_CAP[0] + 2 * BTN_WIN_CLEAR, BTN_CAP[1] + 2 * BTN_WIN_CLEAR)   # roof window per button (X, Y)
 WAGO_PILLAR_D = 2.6            # pillar under each terminal, stops the board flexing
 # Wire entries, read from the STEP model: two 4.0 wide x 4.2 tall holes, centres at STEP z = 7.2 and 2.2
 # (X = pole mid + 5.5 - z), 3.35 to 7.55 mm above the board. The front wall window only needs to show those.
@@ -84,10 +101,16 @@ USB_PLATE_BACK = -36.68        # back of the plate, 0.13 mm in front of the rece
 USB_PLATE_MARGIN = 1.2         # plate ring round the pocket
 USB_POCKET_R = 1.5             # corner radius of the pocket
 # Blanking plug for the USB-C pocket, printed in the cover colour. Push fit, face flush with the wall.
-BLANK_CLEAR = 0.1              # per side, plug body to pocket
+# Printed holes come out about 0.2 to 0.3 mm small and printed plugs about 0.05 mm fat, and the first plug
+# (0.1 mm clearance and 0.2 mm ribs) did not go in at all. 0.3 mm clearance per side with 0.3 mm crush
+# ribs gives roughly 0.1 mm of interference on the ribs. usb_blank_test.stl prints 0.2, 0.3 and 0.4 side by
+# side so you can pick the one that pushes in firmly.
+BLANK_CLEAR = 0.3              # per side, plug body to pocket
+BLANK_TEST_CLEARS = (0.2, 0.3, 0.4)
 BLANK_BACK_GAP = 0.1           # plug back face to the USB plate
-BLANK_RIB = (0.5, 0.2)         # crush ribs on the top and bottom faces (width, height): 0.1 mm interference
-BLANK_RIB_Y = (-3.5, 0.0, 3.5) # rib positions across the plug, from its centre
+BLANK_RIB = (0.6, 0.3)         # crush ribs (width, height), lines along the push direction
+BLANK_RIB_Y = (-3.5, 0.0, 3.5) # rib positions across the top and bottom faces, from the plug centre
+BLANK_RIB_Z = (-1.2, 1.2)      # rib positions up the two side faces, from the plug centre
 BLANK_NOTCH = (5.0, 0.8, 1.2)  # fingernail notch in the top of the face (width, depth, height)
 # LEDs and RST/BOOT buttons
 LEDS = [(-33.0, -16.0), (-33.0, -18.5)]        # LED_PWR, LED_WIFI (0603, 0.6 mm tall, 2.5 mm apart)
@@ -114,17 +137,21 @@ TONGUE_R = 2.0                                  # corner radius at the free end
 PLUNGER_D = 3.2
 PLUNGER_GAP = 0.4                               # plunger to switch at rest
 
-# Lettering, all engraved in the cover top. Bold text at these sizes has strokes of about 0.7 mm,
-# which a 0.4 mm nozzle can lay down.
+# Lettering, all engraved in the cover top. It is drawn as single-line strokes (tscircuit's alphabet, from
+# lib/glyphs.ts) thickened to TEXT_STROKE, so the stroke width is exactly what the printer is told. 1.0 mm is
+# two and a half 0.4 mm lines, and with 1.0 mm between letters the gaps and the letter counters stay open.
 ENGRAVE = 0.6                   # 3 layers at 0.2 mm
-TEXT_SIZE = 5.0                 # font size, about 3.6 mm cap height
-SIGN_LEN, SIGN_T = 3.6, 1.0     # + and - signs above the WAGO push buttons
-SIGN_Y = -18.8
-TERMINAL_LABELS = [("SPK", -26.8, "right"), ("24V", 19.4, "left")]  # outside each pair of button windows
+TEXT_CAP = 3.8                  # height of the letter centre lines. The printed letter is TEXT_STROKE taller.
+TEXT_STROKE = 1.0
+TEXT_GAP = 1.0                  # between neighbouring letters
+SIGN_LEN, SIGN_T = 3.8, 1.0     # + and - signs above the WAGO push buttons
+SIGN_Y = -18.0
+# name beside each pair of button windows: (text, which terminal, side). Both go to the right of their window.
+TERMINAL_LABELS = [("SPK", "J_SPK"), ("24V", "J_PWR")]
+TERMINAL_LABEL_GAP = 1.0        # window edge to the first letter
 SWITCH_LABELS = [("RST", -4.0), ("BOOT", -11.0)]   # beside the root of each tongue
-SWITCH_LABEL_X = -16.4          # text start (left aligned). A small arrow points at the tongue.
+SWITCH_LABEL_X = -15.9          # text start (left aligned). A small arrow points at the tongue.
 USB_LABEL = ("USB", -32.0, USB_Y)                   # above the USB-C pocket, left aligned
-
 VENT_SLOTS = [(4.0, -6.0), (6.0, -6.0), (8.0, -6.0)]  # over the amplifier
 VENT_W, VENT_L = 1.2, 8.0
 
@@ -192,6 +219,47 @@ def yz_prism(yc, zc, w, h, x0, x1, r):
             .extrude(x1 - x0).edges("|X").fillet(r))
 
 
+_GLYPHS = None
+def glyphs():
+    """Stroke-font data from lib/glyphs.ts: character -> list of segments [x1, y1, x2, y2] in em units."""
+    global _GLYPHS
+    if _GLYPHS is None:
+        src = open(os.path.join(ROOT, "lib", "glyphs.ts")).read()
+        _GLYPHS = json.loads(src[src.index("GLYPHS: Record<string, number[][]> = ") + len("GLYPHS: Record<string, number[][]> = "):].strip())
+    return _GLYPHS
+def chain(segs):
+    """Join consecutive segments that share an end point into polylines."""
+    lines, cur = [], None
+    for x1, y1, x2, y2 in segs:
+        if cur and abs(cur[-1][0] - x1) < 1e-6 and abs(cur[-1][1] - y1) < 1e-6:
+            cur.append((x2, y2))
+        else:
+            cur = [(x1, y1), (x2, y2)]
+            lines.append(cur)
+    return lines
+def stroke_text_geom(txt, cap=TEXT_CAP, stroke=TEXT_STROKE, gap=TEXT_GAP):
+    """Shapely shape of txt with uniform strokes. Outer left edge at x=0, capital centre line at y=0.
+    Returns (geometry, outer width)."""
+    G, size, cur, parts = glyphs(), cap / 0.678, 0.0, []
+    for ch in txt:
+        segs = G[ch]
+        xs = [v for sg in segs for v in (sg[0], sg[2])]
+        x0, x1 = min(xs), max(xs)
+        ox = cur + stroke / 2 - x0 * size
+        for pl in chain(segs):
+            parts.append(LineString([(ox + x * size, (y - 0.39) * size) for x, y in pl]).buffer(stroke / 2, resolution=8))
+        cur += (x1 - x0) * size + stroke + gap
+    return unary_union(parts), cur - gap
+def polys_to_solid(geom, z0, z1):
+    """Extrude a shapely polygon (or several) from z0 to z1."""
+    out = []
+    for poly in (geom.geoms if hasattr(geom, "geoms") else [geom]):
+        poly = poly.simplify(0.015)
+        sol = cq.Workplane("XY").workplane(offset=z0).polyline(list(poly.exterior.coords)[:-1]).close().extrude(z1 - z0)
+        for ring in poly.interiors:
+            sol = sol.cut(cq.Workplane("XY").workplane(offset=z0 - 1).polyline(list(ring.coords)[:-1]).close().extrude(z1 - z0 + 2))
+        out.append(sol)
+    return union_all(out)
 def union_all(shapes):
     out = shapes[0]
     for s in shapes[1:]:
@@ -271,12 +339,11 @@ def cover_engraving():
     z_e = Z_TOP - ENGRAVE
     h = ENGRAVE + 1
     shapes = []
-
-    def text(txt, x, y, halign):
-        pl = cq.Plane(origin=(x, y, z_e), xDir=(1, 0, 0), normal=(0, 0, 1))
-        shapes.append(cq.Workplane(pl).text(txt, TEXT_SIZE, h, kind="bold", halign=halign, valign="center"))
-
-    # + and - above each WAGO push-button window (left pole +, right pole -), name beside each pair
+    def text(txt, x, y, align="left"):
+        g, w = stroke_text_geom(txt)
+        x0 = {"left": x, "right": x - w, "centre": x - w / 2}[align]
+        shapes.append(polys_to_solid(affinity.translate(g, x0, y), z_e, Z_TOP + 1))
+    # + and - above each WAGO push-button window (left pole +, right pole -)
     for name, (xa, xb) in WAGO_BUTTONS.items():
         for kind, bx in (("+", xa + WAGO_BTN_DX), ("-", xb + WAGO_BTN_DX)):
             bar = box(bx - SIGN_LEN / 2, SIGN_Y - SIGN_T / 2, z_e, bx + SIGN_LEN / 2, SIGN_Y + SIGN_T / 2, Z_TOP + 1)
@@ -284,21 +351,19 @@ def cover_engraving():
                 bar = bar.union(box(bx - SIGN_T / 2, SIGN_Y - SIGN_LEN / 2, z_e,
                                     bx + SIGN_T / 2, SIGN_Y + SIGN_LEN / 2, Z_TOP + 1))
             shapes.append(bar)
-    for txt, x, halign in TERMINAL_LABELS:
-        text(txt, x, WAGO_BUTTON_Y, halign)
-
+    # name of each terminal, to the right of its pair of windows
+    for txt, name in TERMINAL_LABELS:
+        xa, xb = WAGO_BUTTONS[name]
+        text(txt, xb + WAGO_BTN_DX + WAGO_BUTTON_WIN[0] / 2 + TERMINAL_LABEL_GAP, WAGO_BUTTON_Y)
     # RST and BOOT, with an arrow pointing at the tongue
     for txt, ty in SWITCH_LABELS:
-        text(txt, SWITCH_LABEL_X, ty, "left")
+        text(txt, SWITCH_LABEL_X, ty)
         shapes.append(cq.Workplane("XY").workplane(offset=z_e)
-                      .polyline([(SWITCH_LABEL_X - 1.0, ty + 1.0), (SWITCH_LABEL_X - 1.0, ty - 1.0),
-                                 (SWITCH_LABEL_X - 2.8, ty)]).close().extrude(h))
-
+                      .polyline([(SWITCH_LABEL_X - 1.6, ty + 1.2), (SWITCH_LABEL_X - 1.6, ty - 1.2),
+                                 (SWITCH_LABEL_X - 3.2, ty)]).close().extrude(h))
     txt, x, y = USB_LABEL
-    text(txt, x, y, "left")
+    text(txt, x, y)
     return union_all(shapes)
-
-
 def cover_inlay():
     """Solid that fills the engraving exactly (flush with the cover top). Print it in a second colour."""
     return cover_engraving().intersect(box(-60, -60, Z_TOP - ENGRAVE, 60, 60, Z_TOP))
@@ -435,26 +500,42 @@ def board_lip():
     return ring
 
 
-def build_usb_blank(ribs=True):
-    """Push-in blanking plug for the USB-C pocket, in assembled position. Face flush with the wall."""
+def build_usb_blank(ribs=True, clear=None, marks=0):
+    """Push-in blanking plug for the USB-C pocket, in assembled position. Face flush with the wall.
+    `marks` drills that many small dimples in the back, to tell test variants apart."""
     zc = Z_BOARD_TOP + USB_Z
     pw, ph = USB_PLUG
     x_face, x_back = -OUT_W / 2, USB_POCKET_BOTTOM - BLANK_BACK_GAP
-    c = BLANK_CLEAR
+    c = BLANK_CLEAR if clear is None else clear
     plug = yz_prism(USB_Y, zc, pw - 2 * c, ph - 2 * c, x_face, x_back, USB_POCKET_R - c)
     plug = plug.faces(">X").edges().chamfer(0.3)          # lead-in at the back
     if ribs:
         rw, rh = BLANK_RIB
-        for dy in BLANK_RIB_Y:
+        for dy in BLANK_RIB_Y:                            # top and bottom faces
             for sz in (-1, 1):
                 z_face = zc + sz * (ph / 2 - c)
                 plug = plug.union(box(x_face + 0.6, USB_Y + dy - rw / 2, min(z_face, z_face + sz * rh),
                                       x_back - 0.4, USB_Y + dy + rw / 2, max(z_face, z_face + sz * rh)))
+        for dz in BLANK_RIB_Z:                            # left and right faces
+            for sy in (-1, 1):
+                y_face = USB_Y + sy * (pw / 2 - c)
+                plug = plug.union(box(x_face + 0.6, min(y_face, y_face + sy * rh), zc + dz - rw / 2,
+                                      x_back - 0.4, max(y_face, y_face + sy * rh), zc + dz + rw / 2))
     nw, nd, nh = BLANK_NOTCH
     plug = plug.cut(box(x_face - 1, USB_Y - nw / 2, zc + ph / 2 - c - nh, x_face + nd, USB_Y + nw / 2, zc + ph))
+    for i in range(marks):
+        plug = plug.cut(cq.Workplane("YZ").workplane(offset=x_back - 0.5).center(USB_Y + (i - (marks - 1) / 2) * 2.0, zc)
+                        .circle(0.6).extrude(1.0))
     return plug
-
-
+def usb_blank_test_plate():
+    """The blanking plug at BLANK_TEST_CLEARS, laid out on one plate, 1 / 2 / 3 dimples on the back."""
+    plugs, y_off = [], 0.0
+    for i, c in enumerate(BLANK_TEST_CLEARS):
+        p = blank_print_orientation(build_usb_blank(clear=c, marks=i + 1))
+        bb = p.val().BoundingBox()
+        plugs.append(p.translate((-bb.xmin, -bb.ymin + y_off, -bb.zmin)))
+        y_off += (bb.ymax - bb.ymin) + 4.0
+    return union_all(plugs)
 def blank_print_orientation(plug):
     """Face down on the bed."""
     return plug.rotate((0, 0, 0), (0, 1, 0), -90)
@@ -494,6 +575,30 @@ def build_board_dummy(min_height=1.0):
 
 
 # ---------------------------------------------------------------- fit check
+def button_solids(tag, bx, shift=(0.0, 0.0)):
+    """The stem and flared cap of one WAGO push button, as measured from the STEP model, moved by `shift`."""
+    cx, dy = bx + WAGO_BTN_DX + shift[0], shift[1]
+    return {
+        tag + "_stem": box(cx - BTN_STEM_X / 2, BTN_STEM_Y[0] + dy, Z_BOARD_TOP + BTN_BODY_TOP,
+                           cx + BTN_STEM_X / 2, BTN_STEM_Y[1] + dy, Z_BOARD_TOP + BTN_CAP_Z[0]),
+        tag + "_cap": box(cx - BTN_CAP[0] / 2, WAGO_BUTTON_Y - BTN_CAP[1] / 2 + dy, Z_BOARD_TOP + BTN_CAP_Z[0],
+                          cx + BTN_CAP[0] / 2, WAGO_BUTTON_Y + BTN_CAP[1] / 2 + dy, Z_BOARD_TOP + BTN_CAP_Z[1]),
+    }
+def button_tolerance_check(cover):
+    """The cover goes on from above, so each cap has to pass through its window. Sweep the cap footprint
+    down through the roof, with the board off-centre by BTN_SHIFT in every direction, and require no contact."""
+    problems = []
+    for dx in (-BTN_SHIFT, 0, BTN_SHIFT):
+        for dy in (-BTN_SHIFT, 0, BTN_SHIFT):
+            for name, (xa, xb) in WAGO_BUTTONS.items():
+                for bx in (xa, xb):
+                    cx = bx + WAGO_BTN_DX + dx
+                    sweep = box(cx - BTN_CAP[0] / 2, WAGO_BUTTON_Y - BTN_CAP[1] / 2 + dy, Z_ROOF_IN - 1,
+                                cx + BTN_CAP[0] / 2, WAGO_BUTTON_Y + BTN_CAP[1] / 2 + dy, Z_TOP + 1)
+                    v = volume(cover.intersect(sweep))
+                    if v > 0.01:
+                        problems.append((f"{name} button {bx} cap sweep, board off by ({dx}, {dy})", round(v, 2)))
+    return problems
 def keepout_solids():
     with open(os.path.join(HERE, "keepout.json")) as f:
         comps = json.load(f)["components"]
@@ -501,13 +606,12 @@ def keepout_solids():
     for name, (x0, y0, h0, x1, y1, h1) in comps.items():
         solids[name] = box(x0, y0, Z_BOARD_TOP + h0, x1, y1, Z_BOARD_TOP + h1)
     # WAGO 235-402 (see wago_solid for the axis mapping). Body 11 wide x 12.6 deep x 9.1 tall, wire face
-    # flush with the board edge at Y = -31. Buttons 4.3 x 4.0, rising to 15.5 mm.
+    # flush with the board edge at Y = -31. Push buttons: see button_solids().
     for name, (xa, xb) in WAGO_BUTTONS.items():
         xm = (xa + xb) / 2
         solids[name + "_body"] = box(xm - 5.5, -31.0, Z_BOARD_TOP, xm + 5.5, -18.4, Z_BOARD_TOP + 9.1)
         for bx in (xa, xb):
-            cx = bx + WAGO_BTN_DX
-            solids[f"{name}_button_{bx}"] = box(cx - 2.15, -26.4, Z_BOARD_TOP + 9.1, cx + 2.15, -22.4, Z_BOARD_TOP + 15.5)
+            solids.update(button_solids(f"{name}_button_{bx}", bx))
         for i, hx in enumerate(wago_hole_xs(xm)):      # wire corridors must stay open through the wall
             solids[f"{name}_wire_entry_{i}"] = box(hx - WAGO_HOLE_W / 2, -31.2 - WALL - 2, Z_BOARD_TOP + WAGO_HOLE_H0,
                                                    hx + WAGO_HOLE_W / 2, -31.0, Z_BOARD_TOP + WAGO_HOLE_H1)
@@ -604,7 +708,7 @@ if __name__ == "__main__":
     print(f"tray plate z=0..{FLOOR:.1f}, board z={Z_BOARD_BOT:.1f}..{Z_BOARD_TOP:.1f}, "
           f"roof z={Z_ROOF_IN:.1f}..{Z_TOP:.1f}")
     if "--no-check" not in sys.argv:
-        problems = fit_check(tray, cover) + engraving_check()
+        problems = fit_check(tray, cover) + engraving_check() + button_tolerance_check(cover)
         print("fit check:", "clear" if not problems else problems)
     inlay = cover_inlay()
     dummy = build_board_dummy()
@@ -616,6 +720,7 @@ if __name__ == "__main__":
     blank = build_usb_blank()
     bb = blank_print_orientation(blank).val().BoundingBox()
     export(blank_print_orientation(blank).translate((-bb.xmin, -bb.ymin, -bb.zmin)), "usb_blank")
+    export(usb_blank_test_plate(), "usb_blank_test")
     print("exported stl/ and step/")
     if "--show" in sys.argv:
         show(tray, cover, inlay, dummy, blank)
