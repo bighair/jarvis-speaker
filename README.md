@@ -16,6 +16,8 @@ The design is written in [tscircuit](https://tscircuit.com) (TypeScript and Reac
 - **Protection and monitoring:** a divider reads the supply voltage on IO4. Another divider on IO5 detects voltage wrongly applied to the speaker terminal, so firmware can refuse to enable the amp.
 - **Options on the board:** snubber and feed-forward parts are placed but unfitted, and can be added for EMI tuning. There is no microphone by design, so voice input comes from a separate device. The BOOT button doubles as a user button in firmware.
 
+For a part-by-part explanation of the circuit, see [COMPONENTS.md](COMPONENTS.md).
+
 ## Repository layout
 
 | Path | Contents |
@@ -28,6 +30,7 @@ The design is written in [tscircuit](https://tscircuit.com) (TypeScript and Reac
 | `analog-simulations/` | SPICE simulations: PDN timing, hot-plug inrush and the output filter |
 | `colours/` | Board previews in each JLCPCB solder mask colour |
 | `cad/` | WAGO terminal STEP model, datasheet and KiCad files |
+| [`COMPONENTS.md`](COMPONENTS.md) | Every part on the board, what it is and what it does |
 | `PROJECT_NOTES.md` | Design decisions, manufacturing notes and open items |
 
 ## Getting started

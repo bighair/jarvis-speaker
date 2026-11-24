@@ -5,6 +5,7 @@ tscircuit PCB project: a 74 x 62 mm, 4-layer board that turns a passive speaker 
 ## Read first
 - `PROJECT_NOTES.md`: architecture, decisions and the reasons for them, JLCPCB order status, simulations, open items. Read it before suggesting design changes, and update it when a decision changes.
 - `index.circuit.tsx`: the design, which is the source of truth. Helpers are in `lib/` and the real part footprints and 3D models are in `imports/`.
+- `COMPONENTS.md`: plain-language list of every part and what it does. Update it in the same change whenever a part is added, removed, renamed or changes value.
 
 ## Other parts of the project
 - `esphome/jarvis-speaker.yaml`: firmware for this board (needs ESPHome 2026.11 or newer). Validate with `esphome config` after edits. Pin numbers must match `index.circuit.tsx`.
