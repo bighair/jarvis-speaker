@@ -25,7 +25,7 @@ For a part-by-part explanation of the circuit, see [COMPONENTS.md](COMPONENTS.md
 | `index.circuit.tsx` | The board design and schematic (three sheets: Power, ESP32, Amplifier) |
 | `imports/` | Footprints and 3D models for the main parts, imported from JLCPCB/EasyEDA |
 | `lib/` | Silkscreen stroke text and the system block diagram |
-| `enclosure/` | 3D-printable clip-together case and a board fit-check model (CadQuery source, STL and STEP files) |
+| `enclosure/` | 3D-printable snap-together case (shallow tray and deep cover), USB-C blanking plug and a board fit-check model (CadQuery source, STL and STEP files, renders) |
 | `esphome/` | ESPHome configuration for the board (Sendspin player, amp controls, fault and supply monitoring) |
 | `analog-simulations/` | SPICE simulations: PDN timing, hot-plug inrush and the output filter |
 | `colours/` | Board previews in each JLCPCB solder mask colour |

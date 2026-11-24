@@ -9,7 +9,7 @@ tscircuit PCB project: a 74 x 62 mm, 4-layer board that turns a passive speaker 
 
 ## Other parts of the project
 - `esphome/jarvis-speaker.yaml`: firmware for this board (needs ESPHome 2026.11 or newer). Validate with `esphome config` after edits. Pin numbers must match `index.circuit.tsx`.
-- `enclosure/enclosure.py`: CadQuery model of the case. Run `python enclosure.py` after changing it, and regenerate `keepout.json` if the board layout moves parts. Keep the fit check clear.
+- `enclosure/enclosure.py`: CadQuery model of the case. Run `uv run --python 3.12 --with cadquery python enclosure.py` in `enclosure/` after changing it (CadQuery isn't installed globally), and `previews.py` to refresh the renders, and regenerate `keepout.json` if the board layout moves parts. Keep the fit check clear.
 
 ## Working rules
 - Run `npm run typecheck` and a `tsci build` after design changes. Report shorts, placement and netlist errors.

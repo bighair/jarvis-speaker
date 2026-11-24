@@ -1,20 +1,25 @@
-"""Parametric 3D-printable enclosure for the Jarvis Speaker board (third design).
+"""Parametric 3D-printable enclosure for the Jarvis Speaker board (fourth design).
 
-Two parts that clip together, no screws:
-  tray  floor, four walls, board posts with locating pins, mounting ears.
-        Prints floor-down, no supports. Stays on the speaker.
-  lid   a flat roof plate that drops into the tray, flush with the rim, and snaps in. Six in-plane
-        spring arms with barbs hook into windows in the tray walls. The RST and
-        BOOT buttons are flexible tongues in the plate with a plunger underneath.
-        Prints roof-down, no supports.
+Two parts that snap together, no screws:
+  tray   a shallow base: a flat plate with the board posts, locating pins, WAGO support pillars,
+         mounting ears and six snap tabs. Screws to the speaker. Prints floor-down, no supports.
+  cover  a deep cover (roof plus all four walls) that drops over the board and snaps onto the tray.
+         A lip round the inside of the walls holds the board edge down. It carries every opening: WAGO wire windows and push-button windows, USB-C pocket, RST/BOOT
+         tongues, LED windows in the left wall with a light pocket per LED, and vents. All lettering is engraved in its top face.
+         Prints top-down, no supports.
 
-Board coordinates (mm): origin at the board centre, +X right, +Y up when the
-board is viewed from the component side, the same as index.circuit.tsx.
-Enclosure Z runs from the underside of the tray (0) up.
+Made for a 0.4 mm nozzle at 0.2 mm layers. The lettering is 0.6 mm deep (3 layers) and is all on the
+cover's top face, which lies on the bed, so a two-colour print only changes filament in the first
+3 layers.
+
+Board coordinates (mm): origin at the board centre, +X right, +Y up when the board is viewed from
+the component side, the same as index.circuit.tsx. Enclosure Z runs from the underside of the tray
+(0) up.
 
 Run:  python enclosure.py             builds ./stl and ./step, runs the fit check
       python enclosure.py --no-check  skips the fit check
-Needs:  pip install cadquery
+      python enclosure.py --show      also sends the parts to a running OCP CAD Viewer (see README)
+Needs:  pip install cadquery   (and ocp_viewer for --show)
 """
 import json
 import os
@@ -32,27 +37,28 @@ HOLE_D = 3.2
 DUMMY_HOLE_COMP = 0.3  # board_dummy.stl holes are drawn this much larger, because printed holes come out
                        # about 0.2 to 0.3 mm small. Printed, they should measure about 3.2 mm.
 
-CLEAR = 0.35          # gap between the board edge and the inside of the wall
-WALL = 2.4
-FLOOR = 2.4           # tray floor thickness
-STANDOFF = 4.4        # board underside to tray floor (WAGO pins stick out 3.6 mm)
+CLEAR = 0.35          # gap between the board edge and the inside of the cover wall
+WALL = 2.4            # cover wall
+FLOOR = 2.4           # tray plate thickness. The cover walls stand on the tray plate.
+STANDOFF = 4.4        # board underside to tray top (WAGO pins stick out 3.6 mm)
 ROOF_GAP = 10.9       # board top to roof underside (bulk caps are 10.05 mm tall)
-ROOF_T = 3.2          # thick enough to leave 1.3 mm of wall above the snap windows
-BEZEL = 0.0           # lid is flush with the top of the walls
+ROOF_T = 2.4          # cover roof thickness
 
-FILLET_BOTTOM = 1.2   # rounding of the bottom outer edge
-FILLET_TOP = 1.7      # rounding of the top outer edge of the walls (the pronounced bevel)
-LEAD_IN = 0.3         # 45 degree chamfer on the inside top edge of the walls. The wall is 2.4, so
-                      # FILLET_TOP + LEAD_IN must stay well under 2.4 or the rim becomes a knife edge
-LID_CHAMFER = 0.3     # chamfer on the visible top edge of the lid plate
+FILLET_BOTTOM = 1.2   # rounding of the tray's bottom outer edge
+FILLET_TOP = 1.7      # rounding of the cover's top outer edge
+SEAM_CHAMFER = 0.5    # chamfer on both sides of the tray/cover joint, so the seam reads as a neat V line
+COVER_LEAD_IN = 0.4   # chamfer on the inside bottom edge of the cover walls, rides the cover over the barbs
 
 POST_D = 7.6          # tray posts
 PIN_D = 2.7           # locating pins through the 3.2 mm board holes. FDM pins print slightly fat and
                       # holes print slightly small, so 3.0 was too tight.
 PIN_ABOVE = 0.5       # pin height above the board top
-LID_POST_D = 5.6      # lid posts. R_QG sits 3.2 mm from the bottom-right hole.
-LID_POST_GAP = 0.1    # lid post to board top
-LID_POST_BORE_D, LID_POST_BORE_H = 3.6, 1.2
+# Lip round the inside of the cover walls that holds the board edge down onto the tray posts. It steps
+# round every part near the board edge (keepout.json plus the WAGO bodies) with LIP_PART_CLEAR to spare.
+LIP_W = 1.6           # from the inside of the wall, so it overlaps the board edge by 1.25 mm
+LIP_H = 1.6           # vertical face, then a 45 degree slope up to the wall (prints without supports)
+LIP_GAP = 0.1         # lip to board top
+LIP_PART_CLEAR = 0.4
 
 # WAGO 235-402 terminals (pole centres, front face flush with the board edge)
 WAGO_Y_CENTRE = -23.9
@@ -76,62 +82,69 @@ USB_PLUG = (12.0, 6.5)         # pocket for the plug overmould (width, height). 
 USB_POCKET_BOTTOM = -37.13     # inner face of the pocket (the plug overmould stops here)
 USB_PLATE_BACK = -36.68        # back of the plate, 0.13 mm in front of the receptacle at -36.55
 USB_PLATE_MARGIN = 1.2         # plate ring round the pocket
+USB_POCKET_R = 1.5             # corner radius of the pocket
+# Blanking plug for the USB-C pocket, printed in the cover colour. Push fit, face flush with the wall.
+BLANK_CLEAR = 0.1              # per side, plug body to pocket
+BLANK_BACK_GAP = 0.1           # plug back face to the USB plate
+BLANK_RIB = (0.5, 0.2)         # crush ribs on the top and bottom faces (width, height): 0.1 mm interference
+BLANK_RIB_Y = (-3.5, 0.0, 3.5) # rib positions across the plug, from its centre
+BLANK_NOTCH = (5.0, 0.8, 1.2)  # fingernail notch in the top of the face (width, depth, height)
 # LEDs and RST/BOOT buttons
-LEDS = [(-33.0, -16.0), (-33.0, -18.5)]        # LED_PWR, LED_WIFI (0603)
-LED_BLOCK = (-35.0, -20.1, -31.0, -14.4)        # light block X0,Y0,X1,Y1
-LED_BORE_D = 1.8
+LEDS = [(-33.0, -16.0), (-33.0, -18.5)]        # LED_PWR, LED_WIFI (0603, 0.6 mm tall, 2.5 mm apart)
+# The LEDs show through two small round windows in the left wall (the USB side). A light block stands out
+# from the inside of the wall, just above the board. Its top slopes at 45 degrees up into the wall, so
+# it prints without supports (the cover prints upside down). Inside it, one closed channel per LED
+# runs from over the LED to its window, with a 45 degree reflector face over the LED that turns its
+# upward light towards the wall. The 0.9 mm divider between the channels keeps the colours apart.
+LED_BLOCK = (-37.36, -20.4, -30.6, -14.1)       # light block X0,Y0,X1,Y1 (X0 is the wall face)
+LED_CHANNEL_W = 1.6                             # channel and window width along Y
+LED_CHANNEL_H = 2.2                             # channel height above the board top
+LED_REFLECTOR_END = -31.6                       # +X end of each channel, 0.6 mm past the LED
+LED_BLOCK_TOP = 1.0                             # block material over the channels at its inner end
+LED_WINDOW_D = 1.6                              # round window in the wall
+LED_WINDOW_Z = 1.15                             # window centre height above the board top
 SWITCHES = [(-30.0, -4.0), (-30.0, -11.0)]      # RST, BOOT tact switch centres
 SWITCH_TOP = 1.75                               # switch height above the board top
 TONGUE_W = 5.5                                  # flexible button tongue width
 TONGUE_FREE = 3.5                               # tongue past the plunger centre
 TONGUE_REACH = 10.0                             # plunger to the root of the tongue
-TONGUE_T = 1.0                                  # thin, flexing part
-TONGUE_SLOT = 0.8
-TONGUE_R = 2.0                                  # corner radius at the free end (width/2 would be a full round)
+TONGUE_T = 1.0                                  # thin, flexing part (5 layers at 0.2 mm)
+TONGUE_SLOT = 0.8                               # two nozzle widths
+TONGUE_R = 2.0                                  # corner radius at the free end
 PLUNGER_D = 3.2
 PLUNGER_GAP = 0.4                               # plunger to switch at rest
 
-# Labels
-LABEL_DEPTH_WALL = 0.8  # tray wall lettering: recess depth, filled flush by the inlay part
-LABEL_ENGRAVE = 0.4     # engraved text on the lid top. Use 0.08 or 0.1 mm layers so this is whole layers.
-LABEL_Z_FRONT = 19.2    # front wall text height (centre). Text must end below the top bevel.
-LABEL_SIZE_FRONT = 3.4
-SIGN_LEN, SIGN_T = 3.4, 0.9    # length and stroke of the + and - signs on the front wall
-LID_SIGN_LEN, LID_SIGN_T = 3.0, 0.9
-# Icons on the left wall, side by side just under the top bevel (the bevel starts at Z_W - FILLET_TOP).
-# Viewed from outside the wall, right is -Y, so power is on the left and WiFi on the right, the same
-# order as the LEDs. The pair is centred on the two LEDs (Y -17.25). Values are (Y centre, Z centre).
-WALL_ICON_POWER = (-14.4, 17.8)
-WALL_ICON_WIFI = (-19.5, 17.8)
-BOLT_PTS = [(0.9, 2.4), (0.1, 1.15), (0.7, 1.15), (0.5, 0.0), (1.5, 1.45), (0.9, 1.45), (1.3, 2.4)]
-BOLT_SCALE = 1.9                # bolt is 1.6 x 2.4 at 1.0
-WIFI_DOT_R = 0.55
-WIFI_DOT_DY = -1.3              # dot below the icon centre
-WIFI_RINGS = [(1.0, 1.7), (2.3, 3.0)]   # inner and outer radius of each arc
-
-SWITCH_LABELS = [("RST", -4.0), ("BOOT", -11.0)]   # engraved beside the root of each tongue
-SWITCH_LABEL_X = -16.6      # text start (left aligned). A small arrow points at the tongue.
-SWITCH_LABEL_SIZE = 3.4     # font size, about 2.5 mm cap height
+# Lettering, all engraved in the cover top. Bold text at these sizes has strokes of about 0.7 mm,
+# which a 0.4 mm nozzle can lay down.
+ENGRAVE = 0.6                   # 3 layers at 0.2 mm
+TEXT_SIZE = 5.0                 # font size, about 3.6 mm cap height
+SIGN_LEN, SIGN_T = 3.6, 1.0     # + and - signs above the WAGO push buttons
+SIGN_Y = -18.8
+TERMINAL_LABELS = [("SPK", -26.8, "right"), ("24V", 19.4, "left")]  # outside each pair of button windows
+SWITCH_LABELS = [("RST", -4.0), ("BOOT", -11.0)]   # beside the root of each tongue
+SWITCH_LABEL_X = -16.4          # text start (left aligned). A small arrow points at the tongue.
+USB_LABEL = ("USB", -32.0, USB_Y)                   # above the USB-C pocket, left aligned
 
 VENT_SLOTS = [(4.0, -6.0), (6.0, -6.0), (8.0, -6.0)]  # over the amplifier
 VENT_W, VENT_L = 1.2, 8.0
 
-# Snap arms: (side, position along that side). Windows in the walls match.
-# (side, position along the side, mirrored). Mirrored puts the barb at the other end of the arm.
-SNAPS = [("top", -15, False), ("top", 15, False), ("right", 12, False), ("right", -16, False),
-         ("bottom", -6.45, True), ("left", 18, False)]
-PLATE_GAP = 0.25      # lid plate edge to the wall (printed plates come out fat, so not tighter)
-SNAP_L = 12.0         # spring arm length
-SNAP_AW = 1.8         # spring arm width (in the plate plane). Plate is thicker now, so narrower.
-SNAP_SW = 1.4         # slot beside the arm
-BARB = 0.9            # barb height beyond the plate edge
-BARB_LEN = 5.0
-SNAP_WIN_LEN = 8.5
-SNAP_WIN_TOP = 1.9    # window top above the plate underside. Lower = firmer hold.
+# Snap tabs on the tray: (side, position along that side). Each tab stands just inside the cover wall,
+# and its barb clicks into a blind recess in the inside of the wall, so nothing shows outside.
+# Positions avoid the corner posts, the WAGO pins and the USB-C receptacle pegs.
+SNAPS = [("top", -15), ("top", 15), ("bottom", -5), ("bottom", 22), ("left", -12), ("right", 0)]
+SNAP_W = 8.0          # tab width along the wall
+SNAP_T = 1.0          # tab thickness (flexes inward)
+SNAP_GAP = 0.2        # tab outer face to the cover wall
+SNAP_ROOT = 0.8       # the tab rises from a pocket in the tray plate, from this height, for a longer spring
+SNAP_TOP = 3.6        # tab top above the tray plate (the board underside is 4.4 above it)
+BARB = 0.7            # barb depth from the tab face. It reaches 0.5 into the wall recess.
+RECESS_DEPTH = 0.8    # blind recess in the cover wall
+RECESS_CLEAR = 0.15   # recess clearance round the barb (Z and along the wall)
 
 EARS = True
 EAR_LEN, EAR_W, EAR_HOLE_D, EAR_Y = 10.0, 12.0, 4.4, 0.0
-EAR_R = 3.5           # corner radius of the ear (not a full round nose)
+EAR_R = 3.5           # corner radius of the ear
+PRY_NOTCH = (8.0, 1.0, 2.2)   # width, depth into the tray top, reach under the cover wall (back edge)
 
 # ------------------------------------------------------------------ derived
 OUT_W = BOARD_W + 2 * (CLEAR + WALL)
@@ -140,13 +153,12 @@ OUT_R = BOARD_R + CLEAR + WALL
 IN_W = BOARD_W + 2 * CLEAR
 IN_H = BOARD_H + 2 * CLEAR
 IN_R = BOARD_R + CLEAR
-PW, PH, PR = IN_W - 2 * PLATE_GAP, IN_H - 2 * PLATE_GAP, IN_R - PLATE_GAP
 
 Z_BOARD_BOT = FLOOR + STANDOFF
 Z_BOARD_TOP = Z_BOARD_BOT + BOARD_T
 Z_ROOF_IN = Z_BOARD_TOP + ROOF_GAP
-Z_TOP = Z_ROOF_IN + ROOF_T          # top of the lid plate
-Z_W = Z_TOP + BEZEL                 # top of the walls
+Z_TOP = Z_ROOF_IN + ROOF_T          # top of the cover
+Z_SNAP_TOP = FLOOR + SNAP_TOP
 
 
 # ------------------------------------------------------------------ helpers
@@ -169,15 +181,6 @@ def rbox(x0, y0, z0, x1, y1, z1, r, side="<X"):
     return box(x0, y0, z0, x1, y1, z1).edges("|Z").edges(side).fillet(r)
 
 
-def sign(kind, cx, cz, length, thick, y_face, y_out):
-    """Plus or minus made of bars, in the XZ plane, between y_face and y_out."""
-    ya, yb = min(y_face, y_out), max(y_face, y_out)
-    bar = box(cx - length / 2, ya, cz - thick / 2, cx + length / 2, yb, cz + thick / 2)
-    if kind == "+":
-        bar = bar.union(box(cx - thick / 2, ya, cz - length / 2, cx + thick / 2, yb, cz + length / 2))
-    return bar
-
-
 def wago_hole_xs(xmid):
     """X centres of the two wire entries of a terminal whose pole mid-point is xmid."""
     return xmid + 5.5 - WAGO_HOLE_Z[0], xmid + 5.5 - WAGO_HOLE_Z[1]
@@ -189,110 +192,51 @@ def yz_prism(yc, zc, w, h, x0, x1, r):
             .extrude(x1 - x0).edges("|X").fillet(r))
 
 
-def snap_frame(side, pos):
-    """Rotation about Z and the plate-edge point for a snap arm."""
-    return {"top": (0, (pos, PH / 2)), "bottom": (180, (pos, -PH / 2)),
-            "right": (-90, (PW / 2, pos)), "left": (90, (-PW / 2, pos))}[side]
-
-
-def to_world(shape, side, pos, mirror=False):
-    ang, (cx, cy) = snap_frame(side, pos)
-    if mirror:
-        shape = shape.mirror("YZ")
-    return shape.rotate((0, 0, 0), (0, 0, 1), ang).translate((cx, cy, 0))
-
-
-def snap_barb_u():
-    return SNAP_L / 2 - 0.5 - BARB_LEN / 2        # barb centre along the arm
-
-
-def snap_local_slot():
-    """Cuts that free the spring arm. Local frame: plate edge at y=0, plate at y<0."""
-    along = box(-SNAP_L / 2, -SNAP_AW - SNAP_SW, Z_ROOF_IN - 1, SNAP_L / 2 + SNAP_SW, -SNAP_AW, Z_TOP + 1)
-    end = box(SNAP_L / 2, -SNAP_AW - SNAP_SW, Z_ROOF_IN - 1, SNAP_L / 2 + SNAP_SW, 0.5, Z_TOP + 1)
-    relief = cyl(-SNAP_L / 2, -SNAP_AW - SNAP_SW / 2, SNAP_SW + 0.6, Z_ROOF_IN - 1, Z_TOP + 1)
-    return along.union(end).union(relief)
-
-
-def snap_local_barb():
-    u0, u1 = snap_barb_u() - BARB_LEN / 2, snap_barb_u() + BARB_LEN / 2
-    z0 = Z_ROOF_IN
-    pts = [(-0.6, z0), (0, z0), (BARB, z0 + 1.0), (BARB, z0 + 1.2), (0, z0 + 1.85), (-0.6, z0 + 1.85)]
-    return cq.Workplane("YZ").workplane(offset=u0).polyline(pts).close().extrude(u1 - u0)
-
-
-def snap_local_window():
-    u = snap_barb_u()
-    return box(u - SNAP_WIN_LEN / 2, 0.05, Z_ROOF_IN - 0.3, u + SNAP_WIN_LEN / 2, WALL + 1.0,
-               Z_ROOF_IN + SNAP_WIN_TOP)
-
-
-# --------------------------------------------------------------------- tray
-def lead_in_cutter():
-    """Chamfer on the inside top edge of the walls, helps the lid plate in."""
-    try:
-        s = (cq.Workplane("XY").workplane(offset=Z_W - LEAD_IN).sketch()
-             .rect(IN_W, IN_H).vertices().fillet(IN_R).finalize()
-             .extrude(LEAD_IN + 0.2, taper=-45))
-        return s
-    except Exception:
-        return None
-
-
-def tray_label_shapes(extra=0.0):
-    """Lettering, signs and icons on the outside of the front and left walls, as solids.
-    They run from LABEL_DEPTH_WALL inside the wall face out to `extra` mm beyond it:
-    extra=0 gives the inlay part (flush with the wall), extra>0 is used to cut the recess."""
-    d = LABEL_DEPTH_WALL
-    h = d + extra
-    y_wall, x_wall = -OUT_H / 2, -OUT_W / 2
-    out = None
-
-    def add(shape):
-        nonlocal out
-        out = shape if out is None else out.union(shape)
-
-    # front wall (faces -Y): SPEAKER / POWER IN above the windows, + and - under their wire entries
-    for name, cap in (("J_SPK", "SPEAKER"), ("J_PWR", "POWER IN")):
-        xa, xb = WAGO_BUTTONS[name]
-        h1, h2 = wago_hole_xs((xa + xb) / 2)
-        pl = cq.Plane(origin=((h1 + h2) / 2, y_wall + d, LABEL_Z_FRONT), xDir=(1, 0, 0), normal=(0, -1, 0))
-        add(cq.Workplane(pl).text(cap, LABEL_SIZE_FRONT, h, kind="bold", halign="center", valign="center"))
-        for kind, bx in (("+", h1), ("-", h2)):
-            add(sign(kind, bx, 4.6, SIGN_LEN, SIGN_T, y_wall + d, y_wall - extra))
-
-    # left wall (faces -X): USB, then the power and WiFi icons
-    def left(y, z):
-        return cq.Plane(origin=(x_wall + d, y, z), xDir=(0, -1, 0), normal=(-1, 0, 0))
-    add(cq.Workplane(left(USB_Y, 16.6)).text("USB", 4.5, h, kind="bold", halign="center", valign="center"))
-    y, z = WALL_ICON_POWER
-    add(cq.Workplane(left(y, z))
-        .polyline([((px - 0.8) * BOLT_SCALE, (py - 1.2) * BOLT_SCALE) for px, py in BOLT_PTS]).close().extrude(h))
-    y, z = WALL_ICON_WIFI
-    pl = left(y, z)
-    wifi = cq.Workplane(pl).center(0, WIFI_DOT_DY).circle(WIFI_DOT_R).extrude(h)
-    wedge = (cq.Workplane(pl).polyline([(0, WIFI_DOT_DY), (-9, WIFI_DOT_DY + 9), (9, WIFI_DOT_DY + 9)])
-             .close().extrude(h))
-    for r_in, r_out in WIFI_RINGS:
-        ring = cq.Workplane(pl).center(0, WIFI_DOT_DY).circle(r_out).circle(r_in).extrude(h)
-        wifi = wifi.union(ring.intersect(wedge))
-    add(wifi)
+def union_all(shapes):
+    out = shapes[0]
+    for s in shapes[1:]:
+        out = out.union(s)
     return out
 
 
-def tray_inlay():
-    """Fills the wall recesses exactly, flush with the wall. Print it in a second colour."""
-    return tray_label_shapes(0.0)
+# Snap tabs are built in a local frame: u runs along the wall, v points out through the wall with v=0 on
+# the inside face of the cover wall, z is world Z. to_world() turns that into place on one side.
+def to_world(shape, side, pos):
+    ang, (cx, cy) = {"top": (0, (pos, IN_H / 2)), "bottom": (180, (pos, -IN_H / 2)),
+                     "right": (-90, (IN_W / 2, pos)), "left": (90, (-IN_W / 2, pos))}[side]
+    return shape.rotate((0, 0, 0), (0, 0, 1), ang).translate((cx, cy, 0))
 
 
+def snap_local_tab():
+    v1 = -SNAP_GAP
+    v0 = v1 - SNAP_T
+    tab = box(-SNAP_W / 2, v0, SNAP_ROOT, SNAP_W / 2, v1, Z_SNAP_TOP)
+    tab = tab.edges("|Y and >Z").chamfer(0.3)
+    # barb profile in (v, z): long lead-in ramp at the top, a shorter retaining ramp below
+    zt = Z_SNAP_TOP
+    pts = [(v1 - 0.01, zt), (v1 + BARB, zt - 1.6), (v1 + BARB, zt - 2.0), (v1 - 0.01, zt - 2.6)]
+    barb = (cq.Workplane("YZ").workplane(offset=-SNAP_W / 2 + 0.5).polyline(pts).close()
+            .extrude(SNAP_W - 1.0))
+    return tab.union(barb)
+
+
+def snap_local_pocket():
+    """Pocket in the tray plate round the tab root, so the tab springs from below the plate top."""
+    v1 = -SNAP_GAP
+    return box(-SNAP_W / 2 - 0.5, v1 - SNAP_T - 1.0, SNAP_ROOT, SNAP_W / 2 + 0.5, v1 + 0.5, FLOOR + 1)
+
+
+def snap_local_recess():
+    zt = Z_SNAP_TOP
+    w = SNAP_W - 1.0 + 2 * RECESS_CLEAR
+    return box(-w / 2, -0.5, zt - 2.6 - RECESS_CLEAR, w / 2, RECESS_DEPTH, zt)
+
+
+# --------------------------------------------------------------------- tray
 def build_tray():
-    outer = rrect(OUT_W, OUT_H, OUT_R, 0, Z_W)
-    outer = outer.faces("<Z").edges().fillet(FILLET_BOTTOM)
-    outer = outer.faces(">Z").edges().fillet(FILLET_TOP)
-    tray = outer.cut(rrect(IN_W, IN_H, IN_R, FLOOR, Z_W + 1))
-    cutter = lead_in_cutter()
-    if cutter is not None:
-        tray = tray.cut(cutter)
+    tray = rrect(OUT_W, OUT_H, OUT_R, 0, FLOOR)
+    tray = tray.faces("<Z").edges().fillet(FILLET_BOTTOM)
+    tray = tray.faces(">Z").edges().chamfer(SEAM_CHAMFER)
 
     if EARS:
         for sx in (-1, 1):
@@ -310,14 +254,103 @@ def build_tray():
     for name, (xa, xb) in WAGO_BUTTONS.items():
         tray = tray.union(cyl((xa + xb) / 2, WAGO_Y_CENTRE, WAGO_PILLAR_D, FLOOR - 0.01, Z_BOARD_BOT))
 
+    for side, pos in SNAPS:
+        tray = tray.cut(to_world(snap_local_pocket(), side, pos))
+        tray = tray.union(to_world(snap_local_tab(), side, pos))
+
+    # pry notch: a shallow slot in the tray top under the middle of the back wall. A small screwdriver
+    # goes in here to lever the cover off.
+    w, d, reach = PRY_NOTCH
+    tray = tray.cut(box(-w / 2, OUT_H / 2 - reach, FLOOR - d, w / 2, OUT_H / 2 + 1, FLOOR + 1))
+    return tray
+
+
+# -------------------------------------------------------------------- cover
+def cover_engraving():
+    """Everything engraved into the cover top, as one solid from ENGRAVE deep up past the surface."""
+    z_e = Z_TOP - ENGRAVE
+    h = ENGRAVE + 1
+    shapes = []
+
+    def text(txt, x, y, halign):
+        pl = cq.Plane(origin=(x, y, z_e), xDir=(1, 0, 0), normal=(0, 0, 1))
+        shapes.append(cq.Workplane(pl).text(txt, TEXT_SIZE, h, kind="bold", halign=halign, valign="center"))
+
+    # + and - above each WAGO push-button window (left pole +, right pole -), name beside each pair
+    for name, (xa, xb) in WAGO_BUTTONS.items():
+        for kind, bx in (("+", xa + WAGO_BTN_DX), ("-", xb + WAGO_BTN_DX)):
+            bar = box(bx - SIGN_LEN / 2, SIGN_Y - SIGN_T / 2, z_e, bx + SIGN_LEN / 2, SIGN_Y + SIGN_T / 2, Z_TOP + 1)
+            if kind == "+":
+                bar = bar.union(box(bx - SIGN_T / 2, SIGN_Y - SIGN_LEN / 2, z_e,
+                                    bx + SIGN_T / 2, SIGN_Y + SIGN_LEN / 2, Z_TOP + 1))
+            shapes.append(bar)
+    for txt, x, halign in TERMINAL_LABELS:
+        text(txt, x, WAGO_BUTTON_Y, halign)
+
+    # RST and BOOT, with an arrow pointing at the tongue
+    for txt, ty in SWITCH_LABELS:
+        text(txt, SWITCH_LABEL_X, ty, "left")
+        shapes.append(cq.Workplane("XY").workplane(offset=z_e)
+                      .polyline([(SWITCH_LABEL_X - 1.0, ty + 1.0), (SWITCH_LABEL_X - 1.0, ty - 1.0),
+                                 (SWITCH_LABEL_X - 2.8, ty)]).close().extrude(h))
+
+    txt, x, y = USB_LABEL
+    text(txt, x, y, "left")
+    return union_all(shapes)
+
+
+def cover_inlay():
+    """Solid that fills the engraving exactly (flush with the cover top). Print it in a second colour."""
+    return cover_engraving().intersect(box(-60, -60, Z_TOP - ENGRAVE, 60, 60, Z_TOP))
+
+
+def build_cover():
+    cover = rrect(OUT_W, OUT_H, OUT_R, FLOOR, Z_TOP)
+    cover = cover.faces(">Z").edges().fillet(FILLET_TOP)
+    cover = cover.faces("<Z").edges().chamfer(SEAM_CHAMFER)
+    cover = cover.cut(rrect(IN_W, IN_H, IN_R, FLOOR - 1, Z_ROOF_IN))
+    # lead-in on the inside bottom edge of the walls
+    li = COVER_LEAD_IN
+    lead_in = (cq.Workplane("XY").workplane(offset=FLOOR - 0.01).sketch()
+               .rect(IN_W + 2 * li, IN_H + 2 * li).vertices().fillet(IN_R + li).finalize()
+               .extrude(li + 0.01, taper=45))
+    cover = cover.cut(lead_in)
+
+    cover = cover.union(board_lip())
+
+    cover = cover.union(led_block())
+    cover = cover.cut(led_channels())
+    cover = cover.cut(led_windows())
+
+    # flexible RST / BOOT buttons: a thin tongue cut free of the roof, plunger underneath
+    z_tongue_bot = Z_TOP - TONGUE_T
+    z_plunger_bot = Z_BOARD_TOP + SWITCH_TOP + PLUNGER_GAP
+    for x, y in SWITCHES:
+        xr = x + TONGUE_REACH                       # root of the tongue
+        xf = x - TONGUE_FREE                        # free end
+        hw = TONGUE_W / 2
+        cover = cover.cut(rbox(xf, y - hw, Z_ROOF_IN - 1, xr - 1.0, y + hw, z_tongue_bot, TONGUE_R))
+        outer = rbox(xf - TONGUE_SLOT, y - hw - TONGUE_SLOT, Z_ROOF_IN - 1, xr, y + hw + TONGUE_SLOT,
+                     Z_TOP + 1, TONGUE_R + TONGUE_SLOT)
+        tongue = rbox(xf, y - hw, Z_ROOF_IN - 2, xr + 1.0, y + hw, Z_TOP + 2, TONGUE_R)
+        cover = cover.cut(outer.cut(tongue))
+        cover = cover.union(cyl(x, y, PLUNGER_D, z_plunger_bot, z_tongue_bot + 0.01))
+
+    # WAGO push-button windows, centred on the real buttons
+    for name, (xa, xb) in WAGO_BUTTONS.items():
+        for bx in (xa, xb):
+            wx, wy = WAGO_BUTTON_WIN
+            cx = bx + WAGO_BTN_DX
+            cover = cover.cut(box(cx - wx / 2, WAGO_BUTTON_Y - wy / 2, Z_ROOF_IN - 0.5,
+                                  cx + wx / 2, WAGO_BUTTON_Y + wy / 2, Z_TOP + 1))
+
     # one window per WAGO terminal in the front wall, just big enough to show the two wire entries
-    y_front = -(OUT_H / 2) - 1
     for name, (xa, xb) in WAGO_BUTTONS.items():
         h1, h2 = wago_hole_xs((xa + xb) / 2)
-        x0 = min(h1, h2) - WAGO_HOLE_W / 2 - WAGO_WIN_MARGIN
-        x1 = max(h1, h2) + WAGO_HOLE_W / 2 + WAGO_WIN_MARGIN
-        tray = tray.cut(box(x0, y_front, Z_BOARD_TOP + WAGO_HOLE_H0 - WAGO_WIN_MARGIN,
-                            x1, -(IN_H / 2) + 0.5, Z_BOARD_TOP + WAGO_HOLE_H1 + WAGO_WIN_MARGIN))
+        wx0 = min(h1, h2) - WAGO_HOLE_W / 2 - WAGO_WIN_MARGIN
+        wx1 = max(h1, h2) + WAGO_HOLE_W / 2 + WAGO_WIN_MARGIN
+        cover = cover.cut(box(wx0, -(OUT_H / 2) - 1, Z_BOARD_TOP + WAGO_HOLE_H0 - WAGO_WIN_MARGIN,
+                              wx1, -(IN_H / 2) + 0.5, Z_BOARD_TOP + WAGO_HOLE_H1 + WAGO_WIN_MARGIN))
 
     # USB-C: a pocket in the left wall that takes the plug overmould, closed off at the bottom by a thin
     # plate with a socket-sized opening. The overmould stops against the plate, the plug shell goes through.
@@ -326,111 +359,110 @@ def build_tray():
     collar = yz_prism(USB_Y, zc, pw + 2 * USB_PLATE_MARGIN, ph + 2 * USB_PLATE_MARGIN,
                       -OUT_W / 2 + 1.0, USB_PLATE_BACK, 2.0)
     collar = collar.intersect(box(-60, -60, Z_BOARD_TOP + 0.05, 0, 60, 60))     # clear of the board edge
-    tray = tray.union(collar)
-    tray = tray.cut(yz_prism(USB_Y, zc, pw, ph, -OUT_W / 2 - 1, USB_POCKET_BOTTOM, 1.5))
-    tray = tray.cut(yz_prism(USB_Y, zc, USB_SOCKET[0], USB_SOCKET[1], USB_POCKET_BOTTOM - 0.5,
-                             USB_PLATE_BACK + 0.5, 1.5))
-    # snap windows
-    for side, pos, mirror in SNAPS:
-        tray = tray.cut(to_world(snap_local_window(), side, pos, mirror))
-
-    # lettering is recessed into the walls. tray_inlay() is the matching second-colour part.
-    tray = tray.cut(tray_label_shapes(1.0))
-    return tray
-
-
-# ---------------------------------------------------------------------- lid
-def lid_engraving():
-    """Everything engraved into the lid top, as one solid from LABEL_ENGRAVE deep up past the surface."""
-    z_e = Z_TOP - LABEL_ENGRAVE
-    shapes = []
-    # + and - above each WAGO push-button window
-    for name, (xa, xb) in WAGO_BUTTONS.items():
-        for kind, bx in (("+", xa), ("-", xb)):
-            bar = box(bx - LID_SIGN_LEN / 2, -19.4 - LID_SIGN_T / 2, z_e, bx + LID_SIGN_LEN / 2, -19.4 + LID_SIGN_T / 2, Z_TOP + 1)
-            if kind == "+":
-                bar = bar.union(box(bx - LID_SIGN_T / 2, -19.4 - LID_SIGN_LEN / 2, z_e, bx + LID_SIGN_T / 2, -19.4 + LID_SIGN_LEN / 2, Z_TOP + 1))
-            shapes.append(bar)
-    # RST and BOOT names, with an arrow pointing at the tongue
-    for txt, ty in SWITCH_LABELS:
-        pl = cq.Plane(origin=(SWITCH_LABEL_X, ty, z_e), xDir=(1, 0, 0), normal=(0, 0, 1))
-        shapes.append(cq.Workplane(pl).text(txt, SWITCH_LABEL_SIZE, LABEL_ENGRAVE + 1, kind="bold",
-                                            halign="left", valign="center"))
-        shapes.append(cq.Workplane("XY").workplane(offset=z_e)
-                      .polyline([(SWITCH_LABEL_X - 1.0, ty + 0.9), (SWITCH_LABEL_X - 1.0, ty - 0.9),
-                                 (SWITCH_LABEL_X - 2.6, ty)]).close().extrude(LABEL_ENGRAVE + 1))
-    out = shapes[0]
-    for sh in shapes[1:]:
-        out = out.union(sh)
-    return out
-
-
-def lid_inlay():
-    """Solid that fills the engraving exactly (flush with the lid top). Print it in a second colour."""
-    return lid_engraving().intersect(box(-60, -60, Z_TOP - LABEL_ENGRAVE, 60, 60, Z_TOP))
-
-
-def build_lid():
-    lid = rrect(PW, PH, PR, Z_ROOF_IN, Z_TOP).faces(">Z").edges().chamfer(LID_CHAMFER)
-
-    # posts that press the board onto the tray posts, with a bore for the locating pins
-    for x, y in HOLES:
-        lid = lid.union(cyl(x, y, LID_POST_D, Z_BOARD_TOP + LID_POST_GAP, Z_ROOF_IN + 0.01))
-        lid = lid.cut(cyl(x, y, LID_POST_BORE_D, Z_BOARD_TOP + LID_POST_GAP - 1,
-                          Z_BOARD_TOP + LID_POST_GAP + LID_POST_BORE_H))
-
-    # light block with a bore over each LED
-    x0, y0, x1, y1 = LED_BLOCK
-    lid = lid.union(box(x0, y0, Z_BOARD_TOP + 1.2, x1, y1, Z_ROOF_IN + 0.01))
-    for x, y in LEDS:
-        lid = lid.cut(cyl(x, y, LED_BORE_D, Z_BOARD_TOP + 0.5, Z_TOP + 1))
-
-    # flexible RST / BOOT buttons: a thin tongue cut free of the plate, plunger underneath
-    z_tongue_bot = Z_TOP - TONGUE_T
-    z_plunger_bot = Z_BOARD_TOP + SWITCH_TOP + PLUNGER_GAP
-    for x, y in SWITCHES:
-        xr = x + TONGUE_REACH                       # root of the tongue
-        xf = x - TONGUE_FREE                        # free end
-        hw = TONGUE_W / 2
-        # thinner part of the tongue: pocket from the underside, rounded at the free end
-        lid = lid.cut(rbox(xf, y - hw, Z_ROOF_IN - 1, xr - 1.0, y + hw, z_tongue_bot, TONGUE_R))
-        # slot round the tongue (open at the root), following the same rounded outline
-        outer = rbox(xf - TONGUE_SLOT, y - hw - TONGUE_SLOT, Z_ROOF_IN - 1, xr, y + hw + TONGUE_SLOT,
-                     Z_TOP + 1, TONGUE_R + TONGUE_SLOT)
-        tongue = rbox(xf, y - hw, Z_ROOF_IN - 2, xr + 1.0, y + hw, Z_TOP + 2, TONGUE_R)
-        lid = lid.cut(outer.cut(tongue))
-        lid = lid.union(cyl(x, y, PLUNGER_D, z_plunger_bot, z_tongue_bot + 0.01))
-
-    # WAGO push-button windows, centred on the real buttons
-    for name, (xa, xb) in WAGO_BUTTONS.items():
-        for bx in (xa, xb):
-            wx, wy = WAGO_BUTTON_WIN
-            cx = bx + WAGO_BTN_DX
-            lid = lid.cut(box(cx - wx / 2, WAGO_BUTTON_Y - wy / 2, Z_ROOF_IN - 0.5,
-                              cx + wx / 2, WAGO_BUTTON_Y + wy / 2, Z_TOP + 1))
-
-    # pry notch in the middle of the top edge: the lid is flush, so this is where a fingernail or a
-    # small screwdriver goes in to lift it
-    lid = lid.cut(box(-4.0, PH / 2 - 1.6, Z_TOP - 1.4, 4.0, PH / 2 + 1.0, Z_TOP + 1))
+    cover = cover.union(collar)
+    cover = cover.cut(yz_prism(USB_Y, zc, pw, ph, -OUT_W / 2 - 1, USB_POCKET_BOTTOM, USB_POCKET_R))
+    cover = cover.cut(yz_prism(USB_Y, zc, USB_SOCKET[0], USB_SOCKET[1], USB_POCKET_BOTTOM - 0.5,
+                               USB_PLATE_BACK + 0.5, 1.5))
 
     # vent slots over the amplifier
     for x, y in VENT_SLOTS:
-        lid = lid.cut(box(x - VENT_W / 2, y - VENT_L / 2, Z_ROOF_IN - 0.5,
-                          x + VENT_W / 2, y + VENT_L / 2, Z_TOP + 1))
+        cover = cover.cut(box(x - VENT_W / 2, y - VENT_L / 2, Z_ROOF_IN - 0.5,
+                              x + VENT_W / 2, y + VENT_L / 2, Z_TOP + 1))
 
-    # engraved labels (recesses). The same shapes, as solids, are the inlay part for a second colour.
-    lid = lid.cut(lid_engraving())
+    # blind recesses for the snap barbs, on the inside of the walls
+    for side, pos in SNAPS:
+        cover = cover.cut(to_world(snap_local_recess(), side, pos))
 
-    # spring arms with barbs
-    for side, pos, mirror in SNAPS:
-        lid = lid.cut(to_world(snap_local_slot(), side, pos, mirror))
-        lid = lid.union(to_world(snap_local_barb(), side, pos, mirror))
-    return lid
+    # engraved lettering. The same shapes, as solids, are the inlay part for a second colour.
+    cover = cover.cut(cover_engraving())
+    return cover
 
 
-def lid_print_orientation(lid):
-    """Roof face down on the bed."""
-    return lid.rotate((0, 0, 0), (1, 0, 0), 180).translate((0, 0, Z_TOP))
+def led_block():
+    """Solid light block against the left wall. led_channels() is cut from it (and the lip)."""
+    x0, y0, x1, y1 = LED_BLOCK
+    zb = Z_BOARD_TOP + LIP_GAP
+    z_in = Z_BOARD_TOP + LED_CHANNEL_H + LED_BLOCK_TOP        # top at the inner (+X) end
+    z_wall = min(z_in + (x1 - x0), Z_ROOF_IN)                 # 45 degree slope up to the wall
+    prof = [(x0, zb), (x1, zb), (x1, z_in), (x0, z_wall)]
+    return (cq.Workplane("XZ").polyline(prof).close().extrude(-(y1 - y0)).translate((0, y0, 0)))
+
+
+def led_channels():
+    """One closed channel per LED, from over the LED to its window in the wall, plus the window."""
+    x0 = LED_BLOCK[0]
+    zb = Z_BOARD_TOP
+    w = LED_CHANNEL_W / 2
+    cuts = []
+    for lx, ly in LEDS:
+        # channel from the wall to over the LED, open underneath to the board
+        cuts.append(box(x0 - 0.01, ly - w, zb - 1, lx, ly + w, zb + LED_CHANNEL_H))
+        # reflector: 45 degree ceiling from the channel height over the LED down to the far end
+        drop = LED_REFLECTOR_END - lx
+        wedge = (cq.Workplane("XZ").polyline([(lx - 0.01, zb - 1), (lx - 0.01, zb + LED_CHANNEL_H),
+                                               (LED_REFLECTOR_END, zb + LED_CHANNEL_H - drop),
+                                               (LED_REFLECTOR_END, zb - 1)]).close()
+                 .extrude(w, both=True).translate((0, ly, 0)))
+        cuts.append(wedge)
+    return union_all(cuts)
+
+
+def led_windows():
+    """Round windows through the left wall, one in front of each LED channel."""
+    r = LED_WINDOW_D / 2
+    return union_all([cq.Workplane("YZ").workplane(offset=-OUT_W / 2 - 1).center(ly, Z_BOARD_TOP + LED_WINDOW_Z)
+                      .circle(r).extrude(OUT_W / 2 + 1 + LED_BLOCK[0] + 0.5) for lx, ly in LEDS])
+
+
+def board_lip():
+    """Ring on the inside of the walls that presses on the board edge, with gaps round edge parts."""
+    z0 = Z_BOARD_TOP + LIP_GAP
+    z1 = z0 + LIP_H
+    w, h, r = IN_W - 2 * LIP_W, IN_H - 2 * LIP_W, max(IN_R - LIP_W, 0.5)
+    ring = rrect(IN_W + 0.02, IN_H + 0.02, IN_R + 0.01, z0, z1 + LIP_W)
+    ring = ring.cut(rrect(w, h, r, z0 - 1, z1))
+    slope = (cq.Workplane("XY").workplane(offset=z1 - 0.001).sketch()
+             .rect(w, h).vertices().fillet(r).finalize().extrude(LIP_W + 0.002, taper=-45))
+    ring = ring.cut(slope)
+    c = LIP_PART_CLEAR
+    for name, s in keepout_solids().items():
+        if name.startswith("usb_plug") or "_wire_entry_" in name or "_pin_" in name:
+            continue
+        bb = s.val().BoundingBox()
+        if bb.zmax <= Z_BOARD_TOP + 0.01:
+            continue
+        ring = ring.cut(box(bb.xmin - c, bb.ymin - c, z0 - 1, bb.xmax + c, bb.ymax + c, z1 + LIP_W + 1))
+    return ring
+
+
+def build_usb_blank(ribs=True):
+    """Push-in blanking plug for the USB-C pocket, in assembled position. Face flush with the wall."""
+    zc = Z_BOARD_TOP + USB_Z
+    pw, ph = USB_PLUG
+    x_face, x_back = -OUT_W / 2, USB_POCKET_BOTTOM - BLANK_BACK_GAP
+    c = BLANK_CLEAR
+    plug = yz_prism(USB_Y, zc, pw - 2 * c, ph - 2 * c, x_face, x_back, USB_POCKET_R - c)
+    plug = plug.faces(">X").edges().chamfer(0.3)          # lead-in at the back
+    if ribs:
+        rw, rh = BLANK_RIB
+        for dy in BLANK_RIB_Y:
+            for sz in (-1, 1):
+                z_face = zc + sz * (ph / 2 - c)
+                plug = plug.union(box(x_face + 0.6, USB_Y + dy - rw / 2, min(z_face, z_face + sz * rh),
+                                      x_back - 0.4, USB_Y + dy + rw / 2, max(z_face, z_face + sz * rh)))
+    nw, nd, nh = BLANK_NOTCH
+    plug = plug.cut(box(x_face - 1, USB_Y - nw / 2, zc + ph / 2 - c - nh, x_face + nd, USB_Y + nw / 2, zc + ph))
+    return plug
+
+
+def blank_print_orientation(plug):
+    """Face down on the bed."""
+    return plug.rotate((0, 0, 0), (0, 1, 0), -90)
+
+
+def print_orientation(shape):
+    """Cover top face down on the bed."""
+    return shape.rotate((0, 0, 0), (1, 0, 0), 180).translate((0, 0, Z_TOP))
 
 
 # -------------------------------------------------------------- board dummy
@@ -493,15 +525,21 @@ def volume(wp):
     return sum(s.Volume() for s in wp.solids().vals()) if wp.vals() else 0.0
 
 
-def fit_check(tray, lid):
+def fit_check(tray, cover):
     board = rrect(BOARD_W, BOARD_H, BOARD_R, Z_BOARD_BOT, Z_BOARD_TOP)
     for x, y in HOLES:
         board = board.cut(cyl(x, y, HOLE_D, Z_BOARD_BOT - 1, Z_BOARD_TOP + 1))
     problems = []
-    v = volume(tray.intersect(lid))
+    v = volume(tray.intersect(cover))
     if v > 0.05:
-        problems.append(("tray", "lid", round(v, 2)))
-    for part_name, part in (("tray", tray), ("lid", lid)):
+        problems.append(("tray", "cover", round(v, 2)))
+    blank = build_usb_blank(ribs=False)          # the ribs overlap the pocket on purpose
+    for other_name, other in [("cover", cover), ("board", board)] + [
+            (n, s) for n, s in keepout_solids().items() if not n.startswith("usb_plug")]:
+        v = volume(blank.intersect(other))
+        if v > 0.05:
+            problems.append(("usb_blank", other_name, round(v, 2)))
+    for part_name, part in (("tray", tray), ("cover", cover)):
         v = volume(part.intersect(board))
         if v > 0.05:
             problems.append((part_name, "board", round(v, 2)))
@@ -509,6 +547,31 @@ def fit_check(tray, lid):
             vol = volume(part.intersect(s))
             if vol > 0.05:
                 problems.append((part_name, name, round(vol, 2)))
+    return problems
+
+
+def engraving_check():
+    """Lettering must not run into a hole in the roof or off the flat top face."""
+    eng = cover_engraving()
+    bb = eng.val().BoundingBox()
+    problems = []
+    flat = (OUT_W / 2 - FILLET_TOP - 0.5, OUT_H / 2 - FILLET_TOP - 0.5)
+    if bb.xmin < -flat[0] or bb.xmax > flat[0] or bb.ymin < -flat[1] or bb.ymax > flat[1]:
+        problems.append("lettering runs onto the edge rounding")
+    holes = []
+    for name, (xa, xb) in WAGO_BUTTONS.items():
+        for bx in (xa, xb):
+            wx, wy = WAGO_BUTTON_WIN
+            holes.append(box(bx + WAGO_BTN_DX - wx / 2 - 0.8, WAGO_BUTTON_Y - wy / 2 - 0.8, 0,
+                             bx + WAGO_BTN_DX + wx / 2 + 0.8, WAGO_BUTTON_Y + wy / 2 + 0.8, 40))
+    for x, y in SWITCHES:
+        holes.append(box(x - TONGUE_FREE - 1.6, y - TONGUE_W / 2 - 1.6, 0, x + TONGUE_REACH + 0.8,
+                         y + TONGUE_W / 2 + 1.6, 40))
+    for x, y in VENT_SLOTS:
+        holes.append(box(x - VENT_W / 2 - 0.8, y - VENT_L / 2 - 0.8, 0, x + VENT_W / 2 + 0.8, y + VENT_L / 2 + 0.8, 40))
+    for i, h in enumerate(holes):
+        if volume(eng.intersect(h)) > 0.001:
+            problems.append(f"lettering within 0.8 mm of roof opening {i}")
     return problems
 
 
@@ -520,17 +583,39 @@ def export(shape, name):
     cq.exporters.export(shape, os.path.join(HERE, "step", name + ".step"))
 
 
+def show(tray, cover, inlay, dummy, blank):
+    """Send the assembly, exploded, to a running OCP CAD Viewer. Start the browser viewer first with
+    `python -m ocp_viewer` (pip install ocp_viewer), or use the OCP CAD Viewer editor extension."""
+    try:
+        from ocp_viewer import show as ocp_show
+    except ImportError:
+        from ocp_vscode import show as ocp_show
+    explode = 30.0
+    ocp_show(tray, dummy.translate((0, 0, Z_BOARD_BOT)),
+             cover.translate((0, 0, explode)), inlay.translate((0, 0, explode)),
+             blank.translate((-12, 0, explode)),
+             names=["tray", "board_dummy", "cover", "cover_inlay", "usb_blank"],
+             colors=["#3a3a3a", "#1f7a3a", "#d9d9d9", "#222222", "#b0b0b0"])
+
+
 if __name__ == "__main__":
-    tray, lid = build_tray(), build_lid()
-    print(f"outer {OUT_W:.1f} x {OUT_H:.1f} x {Z_W:.1f} mm (ears add {EAR_LEN:.0f} mm each side)")
-    print(f"board top z={Z_BOARD_TOP:.1f}, lid plate z={Z_ROOF_IN:.1f}..{Z_TOP:.1f}, wall top z={Z_W:.1f}")
+    tray, cover = build_tray(), build_cover()
+    print(f"outer {OUT_W:.1f} x {OUT_H:.1f} x {Z_TOP:.1f} mm (ears add {EAR_LEN:.0f} mm each side)")
+    print(f"tray plate z=0..{FLOOR:.1f}, board z={Z_BOARD_BOT:.1f}..{Z_BOARD_TOP:.1f}, "
+          f"roof z={Z_ROOF_IN:.1f}..{Z_TOP:.1f}")
     if "--no-check" not in sys.argv:
-        problems = fit_check(tray, lid)
+        problems = fit_check(tray, cover) + engraving_check()
         print("fit check:", "clear" if not problems else problems)
+    inlay = cover_inlay()
+    dummy = build_board_dummy()
     export(tray, "tray")
-    export(tray_inlay(), "tray_inlay")
-    export(lid_print_orientation(lid), "lid_print")
-    export(lid_print_orientation(lid_inlay()), "lid_print_inlay")
-    export(lid, "lid_assembled")
-    export(build_board_dummy(), "board_dummy")
+    export(print_orientation(cover), "cover_print")
+    export(print_orientation(inlay), "cover_print_inlay")
+    export(cover, "cover_assembled")
+    export(dummy, "board_dummy")
+    blank = build_usb_blank()
+    bb = blank_print_orientation(blank).val().BoundingBox()
+    export(blank_print_orientation(blank).translate((-bb.xmin, -bb.ymin, -bb.zmin)), "usb_blank")
     print("exported stl/ and step/")
+    if "--show" in sys.argv:
+        show(tray, cover, inlay, dummy, blank)
