@@ -154,7 +154,6 @@ TERMINAL_LABELS = [("SPK", "J_SPK"), ("24V", "J_PWR")]
 TERMINAL_LABEL_GAP = 1.0        # window edge to the first letter
 SWITCH_LABELS = [("RST", -4.0), ("BOOT", -11.0)]   # beside the root of each tongue
 SWITCH_LABEL_X = -15.9          # text start (left aligned). A small arrow points at the tongue.
-USB_LABEL = ("USB", -32.0, USB_Y)                   # above the USB-C pocket, left aligned
 VENT_SLOTS = [(4.0, -6.0), (6.0, -6.0), (8.0, -6.0)]  # over the amplifier
 VENT_W, VENT_L = 1.2, 8.0
 
@@ -364,8 +363,6 @@ def cover_engraving():
         shapes.append(cq.Workplane("XY").workplane(offset=z_e)
                       .polyline([(SWITCH_LABEL_X - 1.6, ty + 1.2), (SWITCH_LABEL_X - 1.6, ty - 1.2),
                                  (SWITCH_LABEL_X - 3.2, ty)]).close().extrude(h))
-    txt, x, y = USB_LABEL
-    text(txt, x, y)
     return union_all(shapes)
 def cover_inlay():
     """Solid that fills the engraving exactly (flush with the cover top). Print it in a second colour."""
