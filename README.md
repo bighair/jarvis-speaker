@@ -4,7 +4,7 @@ A small PCB that turns a passive speaker into a network speaker for Home Assista
 
 The design is written in [tscircuit](https://tscircuit.com) (TypeScript and React). The board is 74 x 62 mm, 4 layers, and is built to be assembled by JLCPCB.
 
-> **Status: proof of concept.** The concept was first tried on the bench with an ESP32 dev board, an Adafruit DAC board and a DollaTek TPA3116D2 100 W mono amplifier board joined by jumper wires. This custom board (v1.0, TAS5825M amp) is in its first assembly run of 5 boards at JLCPCB. It hasn't been built or tested, and the schematic hasn't been independently reviewed. Don't treat it as proven until a v1.0 board has been brought up.
+> **Status: proof of concept.** The concept was first tried on the bench with an ESP32 dev board, an Adafruit DAC board and a DollaTek TPA3116D2 100 W mono amplifier board joined by jumper wires. This custom board (v1.0, TAS5825M amp) has been built by JLCPCB, and the first boards play audio through Home Assistant and Sendspin. Testing is at an early stage and the schematic hasn't been independently reviewed.
 
 ## Features
 
@@ -83,7 +83,7 @@ The I2C address is 0x4C. The `tas58xx` component handles the PDN timing for you.
 ## Known risks
 
 - The filter inductors are marginal for 4 ohm speakers at full power. Cap the volume in ESPHome until you've measured.
-- The mains-side supply is out of scope. Use a regulated 24 V DC supply, and size it for the number of boards it feeds. The bench prototype (a TPA3116D2 Class-D amp board, not this design) driving two 8 ohm speakers at full volume from a 24 V bench supply drew about 0.2 A (a supply display reading, not a peak measurement). Both amps are Class-D on a 24 V rail, so that is a useful guide to typical draw. The gain and volume control differ, though, so "full volume" may not mean the same output level. Measure a v1.0 board before sizing supplies. The TAS5825M can draw far more at full-scale output.
+- The mains-side supply is out of scope. Use a regulated 24 V DC supply, and size it for the number of boards it feeds. The bench prototype (a TPA3116D2 Class-D amp board, not this design) driving two 8 ohm speakers at full volume from a 24 V bench supply drew about 0.2 A (a supply display reading, not a peak measurement). Both amps are Class-D on a 24 V rail, so that is a useful guide to typical draw. The gain and volume control differ, though, so "full volume" may not mean the same output level. Two v1.0 boards playing music at full volume drew about 6 W in total (3 W each) on a bench supply. The TAS5825M can draw far more at full-scale output (about 34 W into 8 ohm on a continuous sine), so budget about 6 W per board for loud bass (about 4 boards per 36 W supply). The tone tests and sizing are in `PROJECT_NOTES.md`.
 - Mains wiring must be done by a qualified person.
 
 ## Licence

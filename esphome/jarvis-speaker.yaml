@@ -1,8 +1,8 @@
 # ESPHome configuration for the Jarvis Speaker board (v1.0)
 # ESP32-S3-WROOM-1-N16R8 + TAS5825M mono PBTL amplifier. Pin numbers come from
 # index.circuit.tsx. Needs ESPHome 2026.11 or newer: the `tas58xx` switch, select
-# and `fault_output` option are not in 2026.10. Checked with `esphome config` on
-# 2026.11.0b3.
+# and `fault_output` option are not in 2026.10. Checked with `esphome config` and a
+# full compile on 2026.11.1, and runs on the v1.0 boards.
 #
 # First flash over USB-C (native USB, GPIO19/20): hold BOOT, tap RST, release BOOT.
 # After that, update over the air.
@@ -53,6 +53,15 @@ esphome:
         - script.execute: wifi_search_watch
     - priority: -100
       then:
+        # Keep clock faults off the FAULT pin. The amp flags a clock fault whenever the I2S clock
+        # stops or starts (TAS5825M datasheet 9.3.4), which happens around every playback start and
+        # stop here, and it recovers by itself. The tas58xx component already leaves it out of its
+        # fault sensors for the same reason. PIN_CONTROL1 (0x74) bit 4 = MASK_CLK_FAULT. All other
+        # faults still drive the pin. The register resets with the amp, so this runs on every boot.
+        - lambda: |-
+            bool ok = id(amp).write_byte(0x00, 0x00) && id(amp).write_byte(0x7F, 0x00) &&
+                      id(amp).write_byte(0x00, 0x00) && id(amp).write_byte(0x74, 0x10);
+            if (!ok) ESP_LOGW("jarvis", "Could not mask the amp clock fault on the FAULT pin");
         # The amp starts in play mode. With no I2S clock its outputs are Hi-Z.
         # Put it in deep sleep once the system is up, which is also when the
         # speaker-terminal voltage check is valid.
@@ -68,6 +77,10 @@ esp32:
   flash_size: 16MB
   framework:
     type: esp-idf
+    advanced:
+      # The module's flash runs on ESP-IDF's generic driver (ESPHome reports this at boot), so the
+      # vendor-specific flash drivers are dead weight. Leaving them out frees IRAM.
+      flash_chip: generic
 
 # N16R8 module: 8 MB octal PSRAM (uses GPIO35 to 37, which the board leaves free)
 psram:
@@ -279,6 +292,28 @@ switch:
     activate:
       name: "Amplifier Active"
       id: amp_active
+      # The speaker terminal check needs a reading taken after the amp outputs have switched off.
+      # The last reading before that was taken with the amp driving the terminals to about 24 V in
+      # total, which falsely reported voltage present for up to 2 s after every playback stop.
+      on_turn_on:
+        - globals.set:
+            id: speaker_check_ready
+            value: "false"
+      on_turn_off:
+        - globals.set:
+            id: speaker_check_ready
+            value: "false"
+        # Let the output filter capacitors discharge through the detect divider (tau about 75 ms)
+        - delay: 500ms
+        - component.update: speaker_node_voltage
+        - globals.set:
+            id: speaker_check_ready
+            value: "true"
+globals:
+  - id: speaker_check_ready
+    type: bool
+    restore_value: false
+    initial_value: "false"
 
 select:
   - platform: tas58xx
@@ -390,7 +425,8 @@ sensor:
 binary_sensor:
   # Foreign voltage on the speaker terminals (for example the 24 V feed wired to
   # the speaker output). The check only runs while the amp sleeps, because an
-  # active amp drives the terminals to about half the supply. Above 6 V on the
+  # active amp drives the terminals to about half the supply, and only on readings
+  # taken after the amp went to sleep (speaker_check_ready). Above 6 V on the
   # summed legs counts as a fault.
   - platform: template
     id: speaker_voltage_present
@@ -398,7 +434,7 @@ binary_sensor:
     device_class: problem
     entity_category: diagnostic
     lambda: |-
-      if (id(amp_active).state) return {};
+      if (id(amp_active).state || !id(speaker_check_ready)) return {};
       if (isnan(id(speaker_node_voltage).state)) return {};
       return id(speaker_node_voltage).state > 6.0;
 
