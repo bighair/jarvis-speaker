@@ -33,12 +33,12 @@ Tests to prove the v1.0 board beyond normal listening. Tick each one off and fil
   Expected: about 0.5 W per board. This is the always-on load for the whole house.
   Result: With K + G on the same supply they're drawing about 1 W so this would be 0.5 W per board.
 
-- [ ] **1.5 Mixer mode.** Play `mixer_test_L300hz_R600hz.wav` (left channel 300 Hz, right channel 600 Hz, -20 dBFS, 20 s) as media, not as an announcement, which is mono. Switch "Amplifier Mixer Mode" while it plays.
+- [X] **1.5 Mixer mode.** Play `mixer_test_L300hz_R600hz.wav` (left channel 300 Hz, right channel 600 Hz, -20 dBFS, 20 s) as media, not as an announcement, which is mono. Switch "Amplifier Mixer Mode" while it plays.
   Pass: Mono = both notes together (a chord). Left = the low note only. Right = the high note only, an octave up. Optional with a meter on AC volts across SPK+ and SPK-: Left and Right each read about 1.65 V RMS. Mono reads about 1.2 V RMS, because it mixes each channel in at half level (-6 dB) and the two tones add to 1.4 times one of them.
-  Result:
-- [ ] **1.6 Mixer mode survives a restart.** Set Left, press "Restart Button", play the test file again. Then set it back to Mono.
+  Result: K (4 Dec 2026). Mono played both notes as a chord, Left only the low note, Right only the high note.
+- [X] **1.6 Mixer mode survives a restart.** Set Left, press "Restart Button", play the test file again. Then set it back to Mono.
   Pass: still Left after the restart (low note only).
-  Result:
+  Result: pass (4 Dec 2026), with the mixer-mode persistence fix in the firmware.
 
 ## 2. Protection
 
