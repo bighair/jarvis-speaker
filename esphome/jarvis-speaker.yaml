@@ -62,6 +62,14 @@ esphome:
             bool ok = id(amp).write_byte(0x00, 0x00) && id(amp).write_byte(0x7F, 0x00) &&
                       id(amp).write_byte(0x00, 0x00) && id(amp).write_byte(0x74, 0x10);
             if (!ok) ESP_LOGW("jarvis", "Could not mask the amp clock fault on the FAULT pin");
+        # Restore the mixer mode chosen in Home Assistant. The tas58xx component doesn't save it
+        # and starts in the YAML mixer_mode (mono) after every restart.
+        - select.set_index:
+            id: amp_mixer_mode
+            index: !lambda "return id(saved_mixer_mode);"
+        - globals.set:
+            id: mixer_mode_restored
+            value: "true"
         # The amp starts in play mode. With no I2S clock its outputs are Hi-Z.
         # Put it in deep sleep once the system is up, which is also when the
         # speaker-terminal voltage check is valid.
@@ -314,11 +322,31 @@ globals:
     type: bool
     restore_value: false
     initial_value: "false"
+  # Mixer mode index (0 = Mono, 1 = Left, 2 = Right), saved to flash so it survives a restart
+  - id: saved_mixer_mode
+    type: int
+    restore_value: true
+    initial_value: "0"
+  # False until the saved mode has been applied at boot. The component publishes Mono during setup,
+  # which must not overwrite the saved mode.
+  - id: mixer_mode_restored
+    type: bool
+    restore_value: false
+    initial_value: "false"
 
 select:
   - platform: tas58xx
     mixer_mode:
       name: "Amplifier Mixer Mode"
+      id: amp_mixer_mode
+      on_value:
+        - if:
+            condition:
+              lambda: "return id(mixer_mode_restored);"
+            then:
+              - globals.set:
+                  id: saved_mixer_mode
+                  value: !lambda "return i;"
 
 button:
   - platform: restart

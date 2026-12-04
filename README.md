@@ -31,6 +31,7 @@ For a part-by-part explanation of the circuit, see [COMPONENTS.md](COMPONENTS.md
 | `colours/` | Board previews in each JLCPCB solder mask colour |
 | `cad/` | WAGO terminal STEP model, datasheet and KiCad files |
 | [`COMPONENTS.md`](COMPONENTS.md) | Every part on the board, what it is and what it does |
+| [`TESTING.md`](TESTING.md) | Bring-up and test checklist for the v1.0 board, with results |
 | `PROJECT_NOTES.md` | Design decisions, manufacturing notes and open items |
 
 ## Getting started
