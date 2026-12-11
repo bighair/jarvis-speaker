@@ -56,7 +56,7 @@ Rebuilt from the Kiro session "Smart speaker board: legends, schematic, 3D" (Nov
 - `lc-filter-time`: runs in the browser view (square-wave source).
 - `lc-filter-acsweep`: needs ngspice. It fails in the browser view, so run it from the CLI with `npx tsci build analog-simulations/lc-filter-acsweep.circuit.tsx --simulation-svgs`.
 - tscircuit has no models for the TAS5825M, LMR51420 or ESP32, so these only cover the passive networks.
-- Colour previews for all 7 JLCPCB mask colours are in `colours/`.
+- Colour previews for all 7 JLCPCB mask colours are in `colours/`. They are not built by `tsci build` or the tscircuit cloud build: `tscircuit.config.json` sets `includeBoardFiles` to `index.circuit.tsx` and `analog-simulations/*.circuit.tsx`. With all 12 files (8 full-board routes) the cloud build ran out of resources about 12 minutes in, with three boards stuck in DRC, and failed with `ReadableStream received over RPC disconnected prematurely` (4 Dec 2026). The colour files only change the preview colour, so their Gerbers are identical. Open one locally with `tsci dev`, or build it with `tsci build colours/<file>`.
 
 ## Open items and risks
 - Prior art: a jumper-wire bench prototype (ESP32 dev board, Adafruit DAC board, DollaTek DC 12-24 V TPA3116D2 100 W mono amp board from Amazon) drove two 8 ohm speakers at 24 V. The v1.0 boards (TAS5825M) arrived on 30 Nov 2026. Two are flashed and in Home Assistant: the LEDs work, they show up as Sendspin clients, and audio is clear and loud. The schematic has still had no independent review, and PDN timing and the unfitted-part options haven't been checked with a scope.
