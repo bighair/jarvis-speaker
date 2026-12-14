@@ -1,4 +1,4 @@
-import type { ChipProps } from "@tscircuit/props"
+import type { ConnectorProps } from "@tscircuit/props"
 
 const pinLabels = {
   pin1: ["EH2"],
@@ -20,19 +20,23 @@ const pinLabels = {
 } as const
 
 const pinAttributes = {
-  pin5: {isPassive: true},
+  pin15: {providesPower: true},
+  pin16: {providesPower: true},
+  pin13: {requiresGround: true},
+  pin14: {requiresGround: true},
+  pin5: {doNotConnect: true},   // SBU2, not used
   pin6: {isPassive: true},
   pin7: {isPassive: true},
   pin8: {isPassive: true},
   pin9: {isPassive: true},
   pin10: {isPassive: true},
-  pin11: {isPassive: true},
+  pin11: {doNotConnect: true},  // SBU1, not used
   pin12: {isPassive: true}
-} satisfies NonNullable<ChipProps["pinAttributes"]>
+} satisfies NonNullable<ConnectorProps["pinAttributes"]>
 
-export const TYPE_C_31_M_12 = (props: ChipProps<typeof pinLabels>) => {
+export const TYPE_C_31_M_12 = (props: Omit<ConnectorProps, "pinLabels">) => {
   return (
-    <chip
+    <connector
       pinLabels={pinLabels}
       pinAttributes={pinAttributes}
       supplierPartNumbers={{

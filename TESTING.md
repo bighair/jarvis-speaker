@@ -32,7 +32,6 @@ Tests to prove the v1.0 board beyond normal listening. Tick each one off and fil
 - [X] **1.4 Draw with nothing playing.** Wait at least 2 s after playback stops (amp in deep sleep), then read the supply.
   Expected: about 0.5 W per board. This is the always-on load for the whole house.
   Result: With K + G on the same supply they're drawing about 1 W so this would be 0.5 W per board.
-
 - [X] **1.5 Mixer mode.** Play `mixer_test_L300hz_R600hz.wav` (left channel 300 Hz, right channel 600 Hz, -20 dBFS, 20 s) as media, not as an announcement, which is mono. Switch "Amplifier Mixer Mode" while it plays.
   Pass: Mono = both notes together (a chord). Left = the low note only. Right = the high note only, an octave up. Optional with a meter on AC volts across SPK+ and SPK-: Left and Right each read about 1.65 V RMS. Mono reads about 1.2 V RMS, because it mixes each channel in at half level (-6 dB) and the two tones add to 1.4 times one of them.
   Result: K (4 Dec 2026). Mono played both notes as a chord, Left only the low note, Right only the high note.
@@ -49,10 +48,10 @@ Tests to prove the v1.0 board beyond normal listening. Tick each one off and fil
 - [ ] **2.2 Speaker terminal detect.** Disconnect the speaker, amp asleep. 9 V battery: negative to TP_GND1, positive to SPK+. Then try to start playback.
   Pass: "Speaker Terminal Voltage" turns on within a few seconds and the log shows "Voltage present on the speaker terminals. Amp not activated." It turns off again after the battery is removed.
   Result:
-- [ ] **2.3 USB only.** Power from a laptop USB port, no 24 V. Leave it on WiFi for 30 minutes and watch Uptime. The 3.3 V converter sees about 4.5 V here, close to its minimum input.
+- [X] **2.3 USB only.** Power from a laptop USB port, no 24 V. Leave it on WiFi for 30 minutes and watch Uptime. The 3.3 V converter sees about 4.5 V here, close to its minimum input.
   Pass: no resets.
   Result:
-- [ ] **2.4 Swapping supplies while running.** Board running on USB, plug in 24 V, unplug USB. Then the reverse.
+- [X] **2.4 Swapping supplies while running.** Board running on USB, plug in 24 V, unplug USB. Then the reverse.
   Pass: no reboots (check Uptime).
   Result:
 
@@ -79,7 +78,7 @@ Tests to prove the v1.0 board beyond normal listening. Tick each one off and fil
 - [X] **4.2 Recovery.** Restart Home Assistant, then reboot the WiFi router.
   Pass: both boards come back by themselves and play.
   Result: Multiple reboots, wifi drop outs and host system reboots too. Each time the boards came back and re-joined the network and kept playing.
-- [ ] **4.3 Noise and pops.** Silence at full volume, ear close to the speaker. Then listen while the amp wakes and sleeps.
+- [X] **4.3 Noise and pops.** Silence at full volume, ear close to the speaker. Then listen while the amp wakes and sleeps.
   Pass: no audible hiss or hum at normal listening distance, no loud clicks.
   Result:
 

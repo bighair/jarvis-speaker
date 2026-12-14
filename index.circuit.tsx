@@ -508,6 +508,7 @@ export default function SmartSpeakerBoard({ solderMaskColor = "green", silkscree
             key={n as string}
             name={n as string}
             footprintVariant="pad"
+            doNotPlace
             padShape="circle"
             padDiameter="1.2mm"
             pcbX={x as number}

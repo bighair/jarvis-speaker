@@ -14,7 +14,7 @@ const pinAttributes = {
   pin2: {requiresGround: true, mustBeConnected: true},
   pin1: {isPassive: true},
   pin6: {isPassive: true},
-  pin5: {isPassive: true, mustBeConnected: true, shouldHaveDecouplingCapacitor: true, recommendedDecouplingCapacitorCapacitance: "100nF"},
+  pin5: {requiresPower: true, mustBeConnected: true, shouldHaveDecouplingCapacitor: true, recommendedDecouplingCapacitorCapacitance: "100nF"},
   pin4: {isPassive: true}
 } satisfies NonNullable<ChipProps["pinAttributes"]>
 

@@ -37,6 +37,13 @@ const pinLabels = {
 } as const
 
 const pinAttributes = {
+  // Supply inputs: PVDD (24 V power stage) and DVDD (3.3 V logic). GVDD and AVDD are internal
+  // regulator outputs with only a capacitor on them, so they are not marked.
+  pin3: {requiresPower: true},
+  pin4: {requiresPower: true},
+  pin6: {requiresPower: true},
+  pin21: {requiresPower: true},
+  pin22: {requiresPower: true},
   pin20: {requiresGround: true},
   pin25: {requiresGround: true},
   pin26: {requiresGround: true},

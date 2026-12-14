@@ -11,10 +11,24 @@ const pinLabels = {
   pin8: ["D1"]
 } as const
 
+// FET terminals are passive in netlist terms: no pin needs or provides a supply rail. All eight
+// are used (3 source, 1 gate, 4 drain), so each must be connected.
+const pinAttributes = {
+  pin1: {isPassive: true, mustBeConnected: true},
+  pin2: {isPassive: true, mustBeConnected: true},
+  pin3: {isPassive: true, mustBeConnected: true},
+  pin4: {isPassive: true, mustBeConnected: true},
+  pin5: {isPassive: true, mustBeConnected: true},
+  pin6: {isPassive: true, mustBeConnected: true},
+  pin7: {isPassive: true, mustBeConnected: true},
+  pin8: {isPassive: true, mustBeConnected: true}
+} satisfies NonNullable<ChipProps["pinAttributes"]>
+
 export const AO4485 = (props: ChipProps<typeof pinLabels>) => {
   return (
     <chip
       pinLabels={pinLabels}
+      pinAttributes={pinAttributes}
       supplierPartNumbers={{
   "jlcpcb": [
     "C5183843"
